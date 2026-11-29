@@ -35,14 +35,18 @@ jobs:
           submodules: recursive
 
       - name: Install tools
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
         run: |
           brew install make dpkg ldid
           python3 -m pip install --break-system-packages git+https://github.com/asdfzxcvbn/pyzule-rw.git
 
       - name: Download IPA
+        env:
+          IPA_URL: ${{ inputs.ipa_url }}
         run: |
           mkdir -p ipa
-          curl -fsSL "${{ inputs.ipa_url }}" -o ipa/spotify.ipa
+          curl -fsSL -o ipa/spotify.ipa -- "$IPA_URL"
           case "$(file --mime-type -b ipa/spotify.ipa)" in application/zip|application/x-ios-app) ;; *) echo "::error::Not an IPA"; exit 1 ;; esac
 
       - run: make release
@@ -53,6 +57,7 @@ jobs:
           name: vitrine.ipa
           path: out/*.ipa
           if-no-files-found: error
+          compression-level: 0
 
       - name: Upload to filebin.net
         if: inputs.upload_method != 'artifacts'
