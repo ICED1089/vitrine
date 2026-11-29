@@ -94,8 +94,19 @@ if ! xcrun -sdk iphoneos --find clang >/dev/null 2>&1; then
 fi
 # Theos builds its Swift support tools only at MAKELEVEL 0, and `make release` hands this script MAKELEVEL 1.
 # A build with FLEX carries the phone driver too (tweak/Makefile, SG_DRIVER); --no-flex leaves it out.
-env -u MAKELEVEL gmake -C "$ROOT/tweak" clean package SG_DRIVER="$WITH_FLEX" >/dev/null
-TWEAK_DEB="$(ls -t "$ROOT"/tweak/packages/*.deb | head -1)"
+if [ "${SG_USE_CACHED_TWEAK:-0}" = 1 ]; then
+  echo "==> reusing exact-input compiled Vitrine package"
+  shopt -s nullglob
+  CACHED_DEBS=("$ROOT"/tweak/packages/*.deb)
+  shopt -u nullglob
+  [ "${#CACHED_DEBS[@]}" -eq 1 ] || { echo "invalid cached Vitrine package count" >&2; exit 1; }
+  TWEAK_DEB="${CACHED_DEBS[0]}"
+  dpkg-deb --info "$TWEAK_DEB" >/dev/null
+else
+  env -u MAKELEVEL gmake -C "$ROOT/tweak" clean package SG_DRIVER="$WITH_FLEX" >/dev/null
+  TWEAK_DEB="$(ls -t "$ROOT"/tweak/packages/*.deb | head -1)"
+fi
+test -f "$TWEAK_DEB"
 echo "    $TWEAK_DEB"
 
 FILES=("$TWEAK_DEB")
