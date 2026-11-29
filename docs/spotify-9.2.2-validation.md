@@ -20,3 +20,7 @@ Status: **unverified in this fork**, as of 2026-11-29. Keep 9.1.78, 9.1.88 and 9
 7. Only after successful device testing, change the version classification in `tweak/Sources/App/Onboarding/Onboarding.h` and update the README consistently. Do not mark a build supported on compilation alone.
 
 No 9.2.2 binary or device-test results were available when this note was written.
+
+## Initial compatibility port
+
+Selected UI compatibility changes adapted from GPL-3.0 Retrine commits [407e067](https://github.com/oneulddu/Retrine/commit/407e0677db1beeea76fa5d6d681dc502cc353c10), [6933b2e](https://github.com/oneulddu/Retrine/commit/6933b2e5fe61ffee1480baf8464df0fa539f5de5), [69c9d33](https://github.com/oneulddu/Retrine/commit/69c9d33f257da5eebc528e9f9e4c6dec1962d3f9) and [a5dd8ab](https://github.com/oneulddu/Retrine/commit/a5dd8ab16307f97e648993acbc9e043cbe8625b0). The credits-card marker, conditional collection hooks, nested Library header lookup, and Swift private-view lookup for the drawer, mini-player and artwork are included. The divergent compact-library and unrelated modules are not imported. The private-view fallback scans the main image; LiveContainer behavior needs separate verification. Retrine's [d7d70e2](https://github.com/oneulddu/Retrine/commit/d7d70e25a10e6020e21b2f552556dd803c700398) reports one missing sing-along lyrics-source tap hook; it has not been identified in this fork. This port does not certify 9.2.2 or change the supported-version list.

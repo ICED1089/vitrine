@@ -404,6 +404,14 @@ static const CGFloat kGroupPad = -2;
 
 static void layoutRoot(UIView *page) {
     UIView *header = childNamed(page, @"YourLibraryHeaderView");
+    // Spotify 9.2.0 nests the root header one level inside a plain stack.
+    if (!header) {
+        for (UIView *sub in page.subviews) {
+            if (![sub isMemberOfClass:UIStackView.class]) continue;
+            header = childNamed(sub, @"YourLibraryHeaderView");
+            if (header) break;
+        }
+    }
     if (!header) return;
     [header layoutIfNeeded];
     SGRLibraryClearScrim(header);

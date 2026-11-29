@@ -299,7 +299,10 @@ static UIView *coverOfImage(UIView *image) {
     return box && coverIn(box.superview) == box ? box : nil;
 }
 
-%hook _TtC22NowPlaying_ElementsKitP33_1D6A1393FEB35D7207F503DA17E7748E14ImageViewProxy
+static Class proxyClass;
+
+%group SGRImageProxyHooks
+%hook SGRImageProxy
 - (void)setFrame:(CGRect)frame {
     UIView *box = coverOfImage((UIView *)self);
     %orig(box ? box.bounds : frame);
@@ -323,13 +326,12 @@ static UIView *coverOfImage(UIView *image) {
     }
 }
 %end
+%end
 
 %hook _TtCE15Encore_MediaKitO16EncoreFoundation6Encore9ImageView
 - (void)layoutSubviews {
     %orig;
     UIView *view = (UIView *)self;
-    static Class proxyClass;
-    if (!proxyClass) proxyClass = NSClassFromString(@"_TtC22NowPlaying_ElementsKitP33_1D6A1393FEB35D7207F503DA17E7748E14ImageViewProxy");
     if (![view.superview isKindOfClass:proxyClass] || !coverOfImage(view.superview)) return;
     for (UIView *part in view.subviews) {
         if (!CGRectEqualToRect(part.frame, view.bounds)) part.frame = view.bounds;
@@ -366,6 +368,10 @@ static SGRPlayerArtworkWatcher *sg_artworkWatcher;
 
 %ctor {
     if (!SGRedesignedUI()) return;
+    proxyClass = SGFileprivateViewClass("_TtC22NowPlaying_ElementsKitP33_1D6A1393FEB35D7207F503DA17E7748E14ImageViewProxy", UIView.class);
+    if (proxyClass) {
+        %init(SGRImageProxyHooks, SGRImageProxy = proxyClass);
+    }
     %init;
     sg_tilts = [NSHashTable weakObjectsHashTable];
     sg_covers = [NSMapTable weakToWeakObjectsMapTable];

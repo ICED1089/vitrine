@@ -721,7 +721,8 @@ static void styleNowPlayingBar(UIViewController *container) {
 // The page the bar stands in passes touches outside the bar through, and the bar in the tab bar's row is
 // below the page's bounds: a touch there reaches the bar only through this. Only the narrowed card takes
 // one: the container's view keeps the screen's width, and took the touches meant for the tab bar's circles.
-%hook _TtC22NowPlaying_BarPageImplP33_CCC0D2EEA6D4725EECD8965E8C38C86D20TouchPassthroughView
+%group SGRBarTouchHooks
+%hook SGRBarTouchView
 // Spotify hides the bar while Create's menu is up, because the menu covers the bar's place above the tab bar. The
 // card in the minimized row is below the menu, so it stays: the minimized bar does not go away with the menu.
 - (void)setHidden:(BOOL)hidden {
@@ -741,6 +742,7 @@ static void styleNowPlayingBar(UIViewController *container) {
     UIView *inside = [moved hitTest:[(UIView *)self convertPoint:point toView:moved] withEvent:event];
     return inside && inside != moved ? inside : nil;
 }
+%end
 %end
 
 // A page lays out again when Spotify moves its text, which it does after the first pass at launch.
@@ -795,6 +797,10 @@ static void restyleAfterPlayer(void) {
 %ctor {
     if (!SGRedesignedUI()) return;
     %init;
+    Class touch = SGFileprivateViewClass("_TtC22NowPlaying_BarPageImplP33_CCC0D2EEA6D4725EECD8965E8C38C86D20TouchPassthroughView", UIView.class);
+    if (touch) {
+        %init(SGRBarTouchHooks, SGRBarTouchView = touch);
+    } else SGLog(@"TouchPassthroughView not found, its hooks are inactive");
     // Below iOS 26 only: the redesign's iOS 26 bar stays as it is on main.
     if (SGBelowiOS26()) {
         [NSNotificationCenter.defaultCenter addObserverForName:SGPlayerTransitionEndedNotification object:nil queue:nil
@@ -803,7 +809,6 @@ static void restyleAfterPlayer(void) {
     SGRequireClasses(@[
         @"_TtC18NowPlaying_BarImpl36NowPlayingBarContainerViewController",
         @"_TtC18NowPlaying_BarImpl27NowPlayingBarViewController",
-        @"_TtC22NowPlaying_BarPageImplP33_CCC0D2EEA6D4725EECD8965E8C38C86D20TouchPassthroughView",
         @"_TtCE14Encore_TextKitO16EncoreFoundation6Encore12MarqueeLabel",
         @"_TtC18NowPlaying_BarImpl17InformationCellV2",
     ]);
