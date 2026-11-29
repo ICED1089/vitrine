@@ -5,6 +5,7 @@
 #import "Shared/AutoMix/AutoMix.h"
 #import "Shared/Lossless/LosslessQuality.h"
 #import "Shared/LyricsSources/LyricsSources.h"
+#import "Shared/Lyrics/Lyrics.h"
 #import "Shared/LyricsTranslation/LyricsTranslation.h"
 
 // Every key of the mod's is under one prefix, so a reset is a sweep of the defaults with the stock
@@ -53,6 +54,31 @@ static SGModRow *withSymbol(SGModRow *row, NSString *symbol) {
     return row;
 }
 
+// A read-only inventory; it does not enable modules, modify account state, or change playback.
+static UIViewController *featureOwnershipPage(void) {
+    return [[SGModPage alloc] initWithTitle:@"Feature ownership"
+        intro:@"Which component supplies each feature in this fork. This page is informational; it does not change any settings."
+        sections:@[
+            SGSection(@"Interface and local features", @[
+                SGStatRow(@"Liquid Glass and appearance", ^NSString *{ return @"Vitrine"; }),
+                SGStatRow(@"Player, queue UI and tabs", ^NSString *{ return @"Vitrine"; }),
+                SGStatRow(@"Lyrics and karaoke", ^NSString *{ return @"Vitrine"; }),
+                SGStatRow(@"Audio effects and gestures", ^NSString *{ return @"Vitrine"; }),
+                SGStatRow(@"Haptics and Live Activities", ^NSString *{ return @"Vitrine"; }),
+                SGStatRow(@"Mod Settings", ^NSString *{ return @"Vitrine"; }),
+            ]),
+            SGNotedSection(@"Playback and account", @[
+                SGStatRow(@"Subscription entitlements", ^NSString *{ return @"Spotify"; }),
+                SGStatRow(@"Playback service", ^NSString *{ return @"Spotify"; }),
+                SGStatRow(@"Existing privacy and ad code", ^NSString *{ return @"Vitrine"; }),
+            ], @"Vitrine contains existing code derived from EeveeSpotify Reincarnated. A separate Eevee engine is not included in the standard build. Spotify determines access to paid services."),
+            SGNotedSection(@"Runtime detection", @[
+                SGStatRow(@"Separate Eevee tweak", ^NSString *{ return SGEeveeSpotifyInjected() ? @"Detected" : @"Not detected"; }),
+                SGLinkRow(@"Ownership documentation", nil, @"https://github.com/ICED1089/vitrine/blob/main/docs/feature-ownership.md"),
+            ], @"A second full tweak can conflict with Vitrine. Detection does not establish which hooks are active or whether a feature works."),
+        ] footer:nil];
+}
+
 // Which build this is, whether GitHub has a newer release, and where to reach the mod: without these
 // rows a build that is already installed has no way of telling its user that anything moved on.
 UIViewController *SGAboutPage(void) {
@@ -74,6 +100,7 @@ UIViewController *SGAboutPage(void) {
     NSMutableArray<SGModRow *> *links = [NSMutableArray array];
     if (SGRepoURL) [links addObject:withSymbol(SGLinkRow(@"GitHub", nil, SGRepoURL), @"chevron.left.forwardslash.chevron.right")];
     [links addObjectsFromArray:@[
+        withSymbol(SGPageRow(@"Feature ownership", ^UIViewController *{ return featureOwnershipPage(); }), @"square.stack.3d.up"),
         withSymbol(SGPageRow(@"Licenses", ^UIViewController *{ return SGLicensesPage(); }), @"doc.text"),
         withSymbol(SGActionRow(@"Welcome tour", nil, ^{ SGShowOnboarding(); }), @"map"),
     ]];
