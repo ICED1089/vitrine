@@ -1,0 +1,22 @@
+# Spotify 9.2.2 validation
+
+Status: **unverified in this fork**, as of 2026-11-29. Keep 9.1.78, 9.1.88 and 9.1.90 in the supported list until actual runtime evidence warrants a change.
+
+## Evidence
+
+- Spotify 9.2.2 was released on 2026-11-20: https://apps.apple.com/in/app/spotify-music-and-podcasts/id324684580
+- Upstream Vitrine beta 17 documents 9.1.78, 9.1.88 and 9.1.90 as tested: https://github.com/My-Name-Is-Jeff/vitrine
+- Retrine, a substantially diverged Vitrine fork, lists 9.2.2 as supported: https://github.com/oneulddu/Retrine . Its result does not establish compatibility for this fork.
+- The existing pipeline reads the actual input version and regenerates its feature flag table. No version allowlist change is necessary to attempt a build.
+
+## Validation gate
+
+1. Build from a clean, authorized 9.2.2 input using the existing IPA workflow and retain the artifact privately. Do not commit the input binary.
+2. Compare the Objective-C class, method and ivar metadata against 9.1.90 and the hooks and calls in tweak/Sources. Investigate missing symbols and signature changes; do not blindly disable guards.
+3. Verify the output version, app plist overrides, Live Activity extension and app group shim.
+4. On an iPhone, test cold launch, relaunch, account login, both appearance modes, Home, Search, Library, albums, playlists, artist pages, custom tabs and navigation.
+5. Test ordinary playback, pause, seek, queue, lyrics, lock screen controls, background playback, Spotify Connect, and Live Activities with a supported signing method. Record any LiveContainer-specific limitations separately. AI DJ should be tested only on an account eligible for it.
+6. Fix reproducible regressions with narrow changes and repeat the relevant checks on 9.1.90. Preserve older-version fallbacks.
+7. Only after successful device testing, change the version classification in `tweak/Sources/App/Onboarding/Onboarding.h` and update the README consistently. Do not mark a build supported on compilation alone.
+
+No 9.2.2 binary or device-test results were available when this note was written.
