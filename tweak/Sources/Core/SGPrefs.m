@@ -47,6 +47,12 @@ void SGPrefsWriteUnmemoized(void (^write)(void)) {
 }
 
 BOOL SGFlag(NSString *key, BOOL fallback) {
+#if SG_EEVEE_OWNERSHIP
+    // Duplicate account/ad modules remain inactive in this profile.
+    if ([key isEqualToString:@"spotifyglass.adblock.ads"] ||
+        [key isEqualToString:@"spotifyglass.adblock.upsells"] ||
+        [key isEqualToString:@"spotifyglass.adblock.premium"]) return NO;
+#endif
     id value = stored(key);
     if (value) return [value boolValue];
     return fallback && ![stored(SGKeyStock) boolValue];

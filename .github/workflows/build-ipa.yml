@@ -8,9 +8,9 @@ on:
         required: true
         type: string
       include_eevee:
-        description: "Include EeveeSpotify v7.5.0 (experimental combined build)"
+        description: "Include EeveeSpotify v7.5.0 (experimental ownership profile)"
         required: false
-        default: false
+        default: true
         type: boolean
       upload_method:
         description: "Where to put the result"
@@ -54,14 +54,41 @@ jobs:
           curl -fsSL -o ipa/spotify.ipa -- "$IPA_URL"
           case "$(file --mime-type -b ipa/spotify.ipa)" in application/zip|application/x-ios-app) ;; *) echo "::error::Not an IPA"; exit 1 ;; esac
 
-      - run: make release
+      - name: Build Vitrine
+        env:
+          SG_EEVEE_OWNERSHIP: ${{ inputs.include_eevee && '1' || '0' }}
+        run: make release
+
+      - name: Checkout pinned Eevee source
+        if: inputs.include_eevee
+        uses: actions/checkout@v5
+        with:
+          repository: SideloadLabs/EeveeSpotifyReincarnated
+          ref: f0b296b67d7de418409a680cee4f003d1a167720
+          path: eevee
+          submodules: recursive
+
+      - name: Prepare Eevee ownership profile
+        if: inputs.include_eevee
+        run: python3 scripts/prepare-eevee-ownership.py eevee
+
+      - name: Build pinned Eevee source
+        if: inputs.include_eevee
+        working-directory: eevee
+        env:
+          THEOS_PACKAGE_SCHEME: rootless
+          SWIFTPROTOBUF_VERSION: '1.29.0'
+        run: |
+          set -euo pipefail
+          export PATH="$(brew --prefix make)/libexec/gnubin:$PATH"
+          make build-eeveeswiftprotobuf
+          make package FINALPACKAGE=1
 
       - name: Include EeveeSpotify v7.5.0
         if: inputs.include_eevee
         shell: bash
         env:
           EEVEE_VERSION: '7.5.0'
-          EEVEE_SHA256: '73ab975d11cae0b76690add2c80cef3f700d741853d4c83698164f8c828a26b2'
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -74,9 +101,8 @@ jobs:
           COMBINED_IPA="${BASE_IPA%.ipa}-Eevee-${EEVEE_VERSION}.ipa"
           WORK="$(mktemp -d)"
           trap 'rm -rf "$WORK"' EXIT
-          DEB="$WORK/eevee.deb"
-          curl -fsSL --retry 3 -o "$DEB" "https://github.com/SideloadLabs/EeveeSpotifyReincarnated/releases/download/v${EEVEE_VERSION}/com.eevee.spotify_${EEVEE_VERSION}_iphoneos-arm64.deb"
-          printf '%s  %s\n' "$EEVEE_SHA256" "$DEB" | shasum -a 256 -c -
+          DEB="$(find eevee/packages -type f -name 'com.eevee.spotify_*.deb' -print -quit)"
+          test -f "$DEB"
           dpkg-deb -x "$DEB" "$WORK/extracted"
           DYLIB="$(find "$WORK/extracted" -type f -name EeveeSpotify.dylib -print -quit)"
           FRAMEWORK="$(find "$WORK/extracted" -type d -name EeveeSwiftProtobuf.framework -print -quit)"
@@ -119,9 +145,9 @@ jobs:
           PY
           rm "$BASE_IPA"
           echo "### Experimental combined build" >> "$GITHUB_STEP_SUMMARY"
-          echo "- EeveeSpotify: v${EEVEE_VERSION} (upstream release, SHA-256 verified)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- EeveeSpotify: v${EEVEE_VERSION} (pinned source, experimental ownership profile)" >> "$GITHUB_STEP_SUMMARY"
           echo "- Vitrine source: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
-          echo "- App extensions preserved; runtime compatibility requires device testing." >> "$GITHUB_STEP_SUMMARY"
+          echo "- Target: Spotify 9.2.2; app extensions preserved; runtime compatibility requires device testing." >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v5
         if: inputs.upload_method != 'filebin'

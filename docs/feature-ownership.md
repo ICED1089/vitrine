@@ -1,27 +1,23 @@
 # Feature ownership
 
-This is an architecture inventory for the ICED1089 Vitrine fork. Selected non-entitlement improvements can be ported from Eevee without loading its full runtime.
+Experimental combined profile for Spotify 9.2.2, based on Vitrine beta.17 and Eevee 7.5.0 (pinned source commit `f0b296b67d7de418409a680cee4f003d1a167720`).
 
-Open **Mod Settings → Mod → Feature ownership** to see the same inventory and the existing Eevee injection detector.
-
-| Area | Implementation owner |
+| Area | Combined profile owner |
 | --- | --- |
-| Liquid Glass, appearance, player, mini-player, queue UI and tabs | Vitrine |
-| Lyrics, karaoke, audio effects, gestures, haptics and Live Activities | Vitrine |
-| Settings and diagnostics | Vitrine |
-| Playback service and subscription entitlements | Spotify |
-| Existing privacy and ad-related code | Vitrine, including upstream Eevee-derived code |
-| Direct-share link cleaning | Eevee-inspired implementation in Vitrine's Privacy module |
-| Separate Eevee runtime | Not bundled by the standard build |
+| Existing account-related and ad modules | Eevee |
+| Telemetry and shared-link cleaning | Eevee |
+| Appearance, player, navigation, tabs, artwork | Vitrine |
+| Lyrics, karaoke, effects, AutoMix, gestures, haptics, Live Activity | Vitrine |
+| Feature flags, diagnostics, settings, podcast SponsorBlock | Vitrine |
+| Subscription entitlements and playback service | Spotify |
 
-## Boundaries
+The combined profile is the default workflow option; turn it off for standalone Vitrine. The workflow builds Eevee from a pinned checkout, suppresses overlapping startup calls and routes non-owned Orion hooks to an inactive group. Vitrine's duplicate account/ad/privacy modules are inactive at runtime; privacy controls use Vitrine's existing preferences. No new entitlement or download bypass code is introduced.
 
-- Preserve Vitrine's UI and existing settings. The direct-sharing privacy port uses the existing Clean shared links switch; it does not change account state.
-- Upstream reference: [Eevee CleanShareLinks](https://github.com/SideloadLabs/EeveeSpotifyReincarnated/blob/a59d63f43232d137d340bf0dbd540ff5f216dca0/Sources/EeveeSpotify/CleanShareLinks.x.swift). The port intentionally limits nested URL cleaning to recognized sharing schemes. The host harness has regression cases; device behavior still needs validation.
-- The standard IPA build does not fetch or inject an independent Eevee binary.
-- Eevee's full initialization overlaps Vitrine's player, lyrics, appearance, settings, and other features. Do not assume its default build is isolated.
-- A separately injected Eevee tweak is reported by the existing detector; this is not a full runtime hook audit.
-- Spotify remains the authority for subscription access. Do not treat visual changes as proof of entitlement.
-- Review and test any future permitted upstream UI or privacy changes independently before pinning a compatible revision.
+## Validation gate
 
-References: [Vitrine upstream](https://github.com/My-Name-Is-Jeff/vitrine), [Eevee upstream](https://github.com/SideloadLabs/EeveeSpotifyReincarnated).
+- Build with the user's decrypted Spotify 9.2.2 IPA.
+- Verify both dylibs, dependencies, metadata and all app extensions.
+- On a test device verify launch, sign-in, normal account entitlements, playback, settings, lyrics, artwork, tabs, AutoMix and Live Activity.
+- Review runtime hook logs and verify that non-owned modules never install hooks. A source filter is not proof of complete runtime isolation.
+- Check privacy controls, reset behavior and legitimate account access.
+- Do not treat a successful package build as device verification. No claim of 9.2.2 compatibility or a successful build is made here.

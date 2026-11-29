@@ -28,7 +28,7 @@ static void resetAll(void) {
 
 static void confirmReset(void) {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Reset all settings?"
-                                                                  message:@"Every switch goes off, flag overrides and the tab bar layout are cleared, and Spotify restarts as it came, with the mod doing nothing until asked. Spotify's own settings are untouched."
+                                                                  message:@"Vitrine settings and flag overrides are cleared. If Eevee is bundled, its own account and ad modules are not reset by this action. Spotify's own settings are untouched."
                                                            preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"Reset and restart" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) { resetAll(); }]];
     [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
@@ -70,9 +70,21 @@ static UIViewController *featureOwnershipPage(void) {
             SGNotedSection(@"Playback and account", @[
                 SGStatRow(@"Subscription entitlements", ^NSString *{ return @"Spotify"; }),
                 SGStatRow(@"Playback service", ^NSString *{ return @"Spotify"; }),
-                SGStatRow(@"Existing privacy and ad code", ^NSString *{ return @"Vitrine"; }),
-                SGStatRow(@"Direct-share link cleaning", ^NSString *{ return @"Eevee-derived"; }),
-            ], @"Vitrine contains existing code derived from EeveeSpotify Reincarnated. A separate Eevee engine is not included in the standard build. Spotify determines access to paid services."),
+                SGStatRow(@"Ads and privacy modules", ^NSString *{
+#if SG_EEVEE_OWNERSHIP
+                    return @"Eevee (experimental)";
+#else
+                    return @"Vitrine";
+#endif
+                }),
+                SGStatRow(@"Direct-share link cleaning", ^NSString *{
+#if SG_EEVEE_OWNERSHIP
+                    return @"Eevee";
+#else
+                    return @"Vitrine, Eevee-derived";
+#endif
+                }),
+            ], @"Vitrine contains existing Eevee-derived code. In the experimental combined profile, Eevee owns the account, ads and privacy modules; Vitrine owns other features. Spotify determines access to paid services."),
             SGNotedSection(@"Runtime detection", @[
                 SGStatRow(@"Separate Eevee tweak", ^NSString *{ return SGEeveeSpotifyInjected() ? @"Detected" : @"Not detected"; }),
                 SGLinkRow(@"Ownership documentation", nil, @"https://github.com/ICED1089/vitrine/blob/main/docs/feature-ownership.md"),

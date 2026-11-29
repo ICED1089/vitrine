@@ -70,6 +70,13 @@ UIViewController *SGAdsSettingsPage(void) {
     sponsorBlockPage.value = ^NSString *{ return SGSponsorBlockSummary(); };
     sponsorBlockPage.waitsOn = SGKeySponsorBlockEnabled;
 
+    #if SG_EEVEE_OWNERSHIP
+    return [[SGModPage alloc] initWithTitle:@"Premium, ads & privacy" intro:SGRestartNote sections:@[
+        SGNotedSection(@"Eevee ownership", @[SGStatRow(@"Account and ads modules", ^NSString *{ return @"Eevee (experimental)"; })], @"Vitrine's duplicate modules are inactive in this build. Spotify determines access to paid services. Vitrine counters do not measure Eevee."),
+        SGNotedSection(@"Podcasts", @[sponsorBlock, sponsorBlockPage], @"Vitrine owns SponsorBlock."),
+        SGPrivacySection(),
+    ] footer:nil];
+    #endif
     return [[SGModPage alloc] initWithTitle:@"Premium, ads & privacy" intro:SGRestartNote sections:@[
         SGNotedSection(@"Ads", ads, @"Audio ads between songs need Spoof Premium."),
         SGNotedSection(@"Podcasts", @[

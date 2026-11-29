@@ -179,6 +179,9 @@ static NSURLSessionConfiguration *carryingProtocol(NSURLSessionConfiguration *co
 %end
 
 %ctor {
+#if SG_EEVEE_OWNERSHIP
+    return; // Eevee owns these hooks in the combined profile.
+#endif
     if (SGEnabled(SGKeyBlockTelemetry)) {
         [NSURLProtocol registerClass:SGBlockProtocol.class];
         %init;
