@@ -72,8 +72,40 @@ jobs:
         if: inputs.include_eevee
         run: python3 scripts/prepare-eevee-ownership.py eevee
 
-      - name: Build pinned Eevee source
+      - name: Identify Eevee build inputs
         if: inputs.include_eevee
+        id: eevee-inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          TOOLCHAIN=$({
+            xcodebuild -version
+            xcrun --sdk iphoneos --show-sdk-version
+            xcrun swiftc --version
+            git -C theos rev-parse HEAD
+            git -C theos submodule status --recursive
+          } | shasum -a 256 | cut -d ' ' -f1)
+          echo "toolchain=$TOOLCHAIN" >> "$GITHUB_OUTPUT"
+          echo "source=$(git -C eevee rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore compiled Eevee package
+        if: inputs.include_eevee
+        id: eevee-package
+        uses: actions/cache/restore@v4
+        with:
+          path: eevee/packages
+          key: vitrine-eevee-package-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.eevee-inputs.outputs.toolchain }}-${{ steps.eevee-inputs.outputs.source }}-protobuf1.29.0-${{ hashFiles('scripts/prepare-eevee-ownership.py', '.github/workflows/build-ipa.yml') }}
+
+      - name: Restore EeveeSwiftProtobuf framework
+        if: inputs.include_eevee && steps.eevee-package.outputs.cache-hit != 'true'
+        id: eevee-protobuf
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.THEOS }}/lib/iphone/rootless/EeveeSwiftProtobuf.framework
+          key: vitrine-eevee-protobuf-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.eevee-inputs.outputs.toolchain }}-1.29.0-${{ hashFiles('eevee/Tools/SwiftProtobufBuild/build-eeveeswiftprotobuf.sh') }}
+
+      - name: Build EeveeSwiftProtobuf
+        if: inputs.include_eevee && steps.eevee-package.outputs.cache-hit != 'true' && steps.eevee-protobuf.outputs.cache-hit != 'true'
         working-directory: eevee
         env:
           THEOS_PACKAGE_SCHEME: rootless
@@ -82,7 +114,40 @@ jobs:
           set -euo pipefail
           export PATH="$(brew --prefix make)/libexec/gnubin:$PATH"
           make build-eeveeswiftprotobuf
+
+      - name: Save compiled EeveeSwiftProtobuf
+        if: inputs.include_eevee && steps.eevee-package.outputs.cache-hit != 'true' && steps.eevee-protobuf.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.THEOS }}/lib/iphone/rootless/EeveeSwiftProtobuf.framework
+          key: ${{ steps.eevee-protobuf.outputs.cache-primary-key }}
+
+      - name: Build pinned Eevee source
+        if: inputs.include_eevee && steps.eevee-package.outputs.cache-hit != 'true'
+        working-directory: eevee
+        env:
+          THEOS_PACKAGE_SCHEME: rootless
+          SWIFTPROTOBUF_VERSION: '1.29.0'
+        run: |
+          set -euo pipefail
+          export PATH="$(brew --prefix make)/libexec/gnubin:$PATH"
           make package FINALPACKAGE=1
+
+      - name: Validate compiled Eevee package
+        if: inputs.include_eevee
+        shell: bash
+        run: |
+          set -euo pipefail
+          DEB="$(find eevee/packages -type f -name 'com.eevee.spotify_*.deb' -print -quit)"
+          test -f "$DEB"
+          dpkg-deb --info "$DEB" >/dev/null
+
+      - name: Save compiled Eevee package
+        if: inputs.include_eevee && steps.eevee-package.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: eevee/packages
+          key: ${{ steps.eevee-package.outputs.cache-primary-key }}
 
       - name: Include EeveeSpotify v7.5.0
         if: inputs.include_eevee
@@ -147,6 +212,7 @@ jobs:
           echo "### Experimental combined build" >> "$GITHUB_STEP_SUMMARY"
           echo "- EeveeSpotify: v${EEVEE_VERSION} (pinned source, experimental ownership profile)" >> "$GITHUB_STEP_SUMMARY"
           echo "- Vitrine source: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Eevee package cache hit: ${{ steps.eevee-package.outputs.cache-hit || 'false' }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- Target: Spotify 9.2.2; app extensions preserved; runtime compatibility requires device testing." >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v5
