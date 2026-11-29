@@ -61,3 +61,39 @@ id SGCleanLinkObject(id object) {
     if ([object isKindOfClass:NSString.class]) return SGCleanLinksInText(object);
     return object;
 }
+
+// Direct sharing links can carry a percent-encoded Spotify URL in a query value.
+// Inspired by EeveeSpotify Reincarnated's CleanShareLinks; use Vitrine's existing
+// sanitizer, and restrict the change to known sharing schemes.
+NSURL *SGCleanShareDestination(NSURL *url) {
+    if (![url isKindOfClass:NSURL.class]) return url;
+    NSURL *direct = SGCleanLinkURL(url);
+    if (direct != url) return direct;
+    NSString *scheme = url.scheme.lowercaseString;
+    if (![@[@"whatsapp", @"tg", @"instagram-stories", @"fb-messenger"] containsObject:scheme ?: @""]) return url;
+    NSURLComponents *parts = [NSURLComponents componentsWithURL:url resolvingAgainstBaseURL:NO];
+    NSArray<NSURLQueryItem *> *items = parts.percentEncodedQueryItems;
+    if (!items.count) return url;
+    NSMutableArray<NSURLQueryItem *> *result = [NSMutableArray arrayWithCapacity:items.count];
+    BOOL changed = NO;
+    for (NSURLQueryItem *item in items) {
+        NSString *plain = item.value.stringByRemovingPercentEncoding;
+        NSString *clean = SGCleanLinksInText(plain);
+        if (plain && clean && ![plain isEqualToString:clean]) {
+            NSURLComponents *encoder = [NSURLComponents new];
+            encoder.queryItems = @[[NSURLQueryItem queryItemWithName:@"v" value:clean]];
+            NSString *encoded = encoder.percentEncodedQueryItems.firstObject.value;
+            if (encoded) {
+                // Keep literal plus signs distinct from spaces in form-style receivers.
+                encoded = [encoded stringByReplacingOccurrencesOfString:@"+" withString:@"%2B"];
+                [result addObject:[NSURLQueryItem queryItemWithName:item.name value:encoded]];
+                changed = YES;
+                continue;
+            }
+        }
+        [result addObject:item];
+    }
+    if (!changed) return url;
+    parts.percentEncodedQueryItems = result;
+    return parts.URL ?: url;
+}

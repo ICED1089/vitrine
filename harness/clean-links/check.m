@@ -58,6 +58,15 @@ int main(void) {
         check(SGCleanLinksInText(@"Écoute ça 🎧 https://open.spotify.com/track/a?si=1 👍"),
               @"Écoute ça 🎧 https://open.spotify.com/track/a 👍", @"text around the link keeps its characters");
 
+        NSURL *destination = [NSURL URLWithString:@"whatsapp://send?text=https%3A%2F%2Fopen.spotify.com%2Ftrack%2Fa%3Fsi%3D1&other=a%2Bb"];
+        NSURLComponents *cleanedDestination = [NSURLComponents componentsWithURL:SGCleanShareDestination(destination) resolvingAgainstBaseURL:NO];
+        check(cleanedDestination.queryItems.firstObject.value, @"https://open.spotify.com/track/a", @"embedded Spotify link cleaned");
+        check(cleanedDestination.percentEncodedQueryItems.lastObject.value, @"a%2Bb", @"unrelated encoded value retained");
+        NSURL *unrelated = [NSURL URLWithString:@"example://send?text=https%3A%2F%2Fopen.spotify.com%2Ftrack%2Fa%3Fsi%3D1"];
+        check(SGCleanShareDestination(unrelated) == unrelated ? @"same" : @"changed", @"same", @"unrecognized scheme left alone");
+        check(SGCleanShareDestination([NSURL URLWithString:@"https://open.spotify.com/track/a?si=1"]).absoluteString,
+              @"https://open.spotify.com/track/a", @"direct Spotify destination cleaned");
+
         NSURL *object = SGCleanLinkObject([NSURL URLWithString:@"https://open.spotify.com/track/a?si=1"]);
         check([object isKindOfClass:NSURL.class] ? object.absoluteString : @"not a URL", @"https://open.spotify.com/track/a",
               @"an NSURL comes back an NSURL");

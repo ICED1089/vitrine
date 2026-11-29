@@ -165,6 +165,13 @@ static void cleanSource(id item) {
 }
 %end
 
+// The system share sheet is not used by every direct-destination button.
+%hook UIApplication
+- (void)openURL:(NSURL *)url options:(NSDictionary *)options completionHandler:(void (^)(BOOL))completion {
+    %orig(cleaning() ? SGCleanShareDestination(url) : url, options, completion);
+}
+%end
+
 %ctor {
     %init;
     SGRequireClasses(@[@"_UIConcretePasteboard"]);

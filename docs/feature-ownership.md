@@ -1,6 +1,6 @@
 # Feature ownership
 
-This is a read-only architecture inventory for the ICED1089 Vitrine fork, not a new tweak integration.
+This is an architecture inventory for the ICED1089 Vitrine fork. Selected non-entitlement improvements can be ported from Eevee without loading its full runtime.
 
 Open **Mod Settings → Mod → Feature ownership** to see the same inventory and the existing Eevee injection detector.
 
@@ -11,11 +11,13 @@ Open **Mod Settings → Mod → Feature ownership** to see the same inventory an
 | Settings and diagnostics | Vitrine |
 | Playback service and subscription entitlements | Spotify |
 | Existing privacy and ad-related code | Vitrine, including upstream Eevee-derived code |
+| Direct-share link cleaning | Eevee-inspired implementation in Vitrine's Privacy module |
 | Separate Eevee runtime | Not bundled by the standard build |
 
 ## Boundaries
 
-- Preserve Vitrine's UI, existing settings and existing code. This documentation does not change runtime hooks or account state.
+- Preserve Vitrine's UI and existing settings. The direct-sharing privacy port uses the existing Clean shared links switch; it does not change account state.
+- Upstream reference: [Eevee CleanShareLinks](https://github.com/SideloadLabs/EeveeSpotifyReincarnated/blob/a59d63f43232d137d340bf0dbd540ff5f216dca0/Sources/EeveeSpotify/CleanShareLinks.x.swift). The port intentionally limits nested URL cleaning to recognized sharing schemes. The host harness has regression cases; device behavior still needs validation.
 - The standard IPA build does not fetch or inject an independent Eevee binary.
 - Eevee's full initialization overlaps Vitrine's player, lyrics, appearance, settings, and other features. Do not assume its default build is isolated.
 - A separately injected Eevee tweak is reported by the existing detector; this is not a full runtime hook audit.

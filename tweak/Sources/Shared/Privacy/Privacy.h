@@ -10,6 +10,8 @@
 // The link without si, nd, pt, context and utm_*, or `url` itself when it is not an open.spotify.com link,
 // does not parse, or has none of them.
 NSURL *SGCleanLinkURL(NSURL *url);
+// Cleans Spotify links in recognized outgoing sharing destinations only.
+NSURL *SGCleanShareDestination(NSURL *url);
 // `text` with every open.spotify.com link in it cleaned in place, or `text` itself when there was nothing to clean.
 NSString *SGCleanLinksInText(NSString *text);
 // Either of the two by the object's class; anything else comes back as it is.

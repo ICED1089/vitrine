@@ -71,6 +71,7 @@ static UIViewController *featureOwnershipPage(void) {
                 SGStatRow(@"Subscription entitlements", ^NSString *{ return @"Spotify"; }),
                 SGStatRow(@"Playback service", ^NSString *{ return @"Spotify"; }),
                 SGStatRow(@"Existing privacy and ad code", ^NSString *{ return @"Vitrine"; }),
+                SGStatRow(@"Direct-share link cleaning", ^NSString *{ return @"Eevee-derived"; }),
             ], @"Vitrine contains existing code derived from EeveeSpotify Reincarnated. A separate Eevee engine is not included in the standard build. Spotify determines access to paid services."),
             SGNotedSection(@"Runtime detection", @[
                 SGStatRow(@"Separate Eevee tweak", ^NSString *{ return SGEeveeSpotifyInjected() ? @"Detected" : @"Not detected"; }),
