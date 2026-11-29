@@ -7,6 +7,11 @@ on:
         description: "Direct link to a decrypted Spotify IPA"
         required: true
         type: string
+      include_eevee:
+        description: "Include EeveeSpotify v7.5.0 (experimental combined build)"
+        required: false
+        default: false
+        type: boolean
       upload_method:
         description: "Where to put the result"
         default: artifacts
@@ -51,10 +56,77 @@ jobs:
 
       - run: make release
 
+      - name: Include EeveeSpotify v7.5.0
+        if: inputs.include_eevee
+        shell: bash
+        env:
+          EEVEE_VERSION: '7.5.0'
+          EEVEE_SHA256: '73ab975d11cae0b76690add2c80cef3f700d741853d4c83698164f8c828a26b2'
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          ipas=(out/*.ipa)
+          if [ "${#ipas[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one Vitrine IPA"
+            exit 1
+          fi
+          BASE_IPA="${ipas[0]}"
+          COMBINED_IPA="${BASE_IPA%.ipa}-Eevee-${EEVEE_VERSION}.ipa"
+          WORK="$(mktemp -d)"
+          trap 'rm -rf "$WORK"' EXIT
+          DEB="$WORK/eevee.deb"
+          curl -fsSL --retry 3 -o "$DEB" "https://github.com/SideloadLabs/EeveeSpotifyReincarnated/releases/download/v${EEVEE_VERSION}/com.eevee.spotify_${EEVEE_VERSION}_iphoneos-arm64.deb"
+          printf '%s  %s\n' "$EEVEE_SHA256" "$DEB" | shasum -a 256 -c -
+          dpkg-deb -x "$DEB" "$WORK/extracted"
+          DYLIB="$(find "$WORK/extracted" -type f -name EeveeSpotify.dylib -print -quit)"
+          FRAMEWORK="$(find "$WORK/extracted" -type d -name EeveeSwiftProtobuf.framework -print -quit)"
+          BUNDLE="$(find "$WORK/extracted" -type d -name EeveeSpotify.bundle -print -quit)"
+          test -f "$DYLIB"
+          test -d "$FRAMEWORK"
+          test -d "$BUNDLE"
+          # Keep Vitrine's existing extensions, app metadata and minimum iOS version.
+          # The v7.5.0 upstream no-patch workflow no longer injects zxPluginsInject.
+          cyan -i "$BASE_IPA" -o "$COMBINED_IPA" -f "$DYLIB" "$FRAMEWORK" "$BUNDLE" -s --overwrite
+          python3 - "$BASE_IPA" "$COMBINED_IPA" <<'PY'
+          import plistlib
+          import sys
+          import zipfile
+
+          def inspect(path):
+              with zipfile.ZipFile(path) as ipa:
+                  names = set(ipa.namelist())
+                  app_info = [n for n in names if n.startswith("Payload/") and n.count("/") == 2 and n.endswith(".app/Info.plist")]
+                  assert len(app_info) == 1, f"Expected one app in {path}"
+                  root = app_info[0].removesuffix("Info.plist")
+                  names = {n.removeprefix(root) for n in names if n.startswith(root)}
+                  info = plistlib.loads(ipa.read(app_info[0]))
+                  extensions = {n.split(".appex/")[0] + ".appex" for n in names if ".appex/" in n}
+                  return names, info, extensions
+
+          before, base_info, base_extensions = inspect(sys.argv[1])
+          after, combined_info, combined_extensions = inspect(sys.argv[2])
+          for name in ("spotifyglass.dylib", "SpotifyGlassAppGroups.dylib"):
+              assert any(n.endswith("/" + name) for n in before), f"Missing {name} in base"
+              assert any(n.endswith("/" + name) for n in after), f"Missing {name} after injection"
+          assert any(n.endswith("SpotifyGlassLiveActivity.appex") for n in base_extensions), "Vitrine Live Activity missing from base"
+          assert base_extensions <= combined_extensions, f"Extensions lost: {base_extensions - combined_extensions}"
+          assert any(n.endswith("/EeveeSpotify.dylib") for n in after), "Eevee dylib missing"
+          assert any("EeveeSwiftProtobuf.framework/" in n for n in after), "Eevee framework missing"
+          assert any("EeveeSpotify.bundle/" in n for n in after), "Eevee resources missing"
+          for key in ("CFBundleIdentifier", "CFBundleShortVersionString", "MinimumOSVersion"):
+              assert base_info.get(key) == combined_info.get(key), f"Unexpected change to {key}"
+          print("Vitrine, Eevee, metadata and all original app extensions verified.")
+          PY
+          rm "$BASE_IPA"
+          echo "### Experimental combined build" >> "$GITHUB_STEP_SUMMARY"
+          echo "- EeveeSpotify: v${EEVEE_VERSION} (upstream release, SHA-256 verified)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Vitrine source: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo "- App extensions preserved; runtime compatibility requires device testing." >> "$GITHUB_STEP_SUMMARY"
+
       - uses: actions/upload-artifact@v5
         if: inputs.upload_method != 'filebin'
         with:
-          name: vitrine.ipa
+          name: vitrine${{ inputs.include_eevee && '-Eevee-7.5.0' || '' }}.ipa
           path: out/*.ipa
           if-no-files-found: error
           compression-level: 0
