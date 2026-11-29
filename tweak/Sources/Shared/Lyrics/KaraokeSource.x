@@ -233,12 +233,18 @@ static BOOL eeveeLyricsOn(void) {
     return on;
 }
 
-BOOL SGLyricsStandAsideForEevee(void) {
-    return SGEeveeSpotifyInjected() && eeveeLyricsOn() && !SGHidden(SGKeyLyricsBesideEevee);
+BOOL SGEeveeLyricsOn(void) {
+#if SG_EEVEE_OWNERSHIP
+    // The pinned restricted Eevee explicitly excludes lyrics hooks. A stale
+    // preference cannot establish that those hooks are active. Keep the normal
+    // safeguard for an independently injected, unrecognized Eevee binary.
+    if (objc_getClass("VitrineEeveeOwnershipProfile")) return NO;
+#endif
+    return SGEeveeSpotifyInjected() && eeveeLyricsOn();
 }
 
-BOOL SGEeveeLyricsOn(void) {
-    return SGEeveeSpotifyInjected() && eeveeLyricsOn();
+BOOL SGLyricsStandAsideForEevee(void) {
+    return SGEeveeLyricsOn() && !SGHidden(SGKeyLyricsBesideEevee);
 }
 
 // Main queue only. NO, asking nothing, before any request of Spotify's has shown the headers, and with

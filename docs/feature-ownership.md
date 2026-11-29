@@ -21,3 +21,7 @@ The combined profile is the default workflow option; turn it off for standalone 
 - Review runtime hook logs and verify that non-owned modules never install hooks. A source filter is not proof of complete runtime isolation.
 - Check privacy controls, reset behavior and legitimate account access.
 - Do not treat a successful package build as device verification. No claim of 9.2.2 compatibility or a successful build is made here.
+
+## Lyrics ownership and Eevee settings
+
+The restricted Eevee binary carries an Objective-C runtime marker, forces its lyrics source to `notReplaced`, and does not activate its lyrics hook groups. Vitrine recognizes that profile without relying on the old saved Eevee lyrics preference. An unrecognized independent Eevee keeps the usual conflict safeguard. The combined build offers **Mod Settings → Eevee Settings**, a restricted page for privacy and debug logging using the existing Vitrine preference store. UI, lyrics and other non-owned Eevee controls are deliberately omitted. Test existing-install migration and word-timed lyrics on Spotify 9.2.2 before declaring the fix verified.

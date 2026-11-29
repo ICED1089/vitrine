@@ -124,6 +124,9 @@ static UIViewController *modSettingsPage(void) {
             // Vibrations hook Spotify's own controls and its audio, so they answer under either look.
             pageRow(@"Vibrations", @"waveform", UIColor.systemGreenColor, ^UIViewController *{ return SGVibrationsSettingsPage(); }),
             pageRow(@"Premium, ads & privacy", @"hand.raised.fill", UIColor.systemBlueColor, ^UIViewController *{ return SGAdsSettingsPage(); }),
+#if SG_EEVEE_OWNERSHIP
+            pageRow(@"Eevee Settings", @"gearshape.fill", UIColor.systemOrangeColor, ^UIViewController *{ return SGEeveeSettingsPage(); }),
+#endif
         ]),
         SGSection(nil, @[
             pageRow(@"Labs", @"testtube.2", UIColor.systemGreenColor, ^UIViewController *{ return SGLabsPage(); }),

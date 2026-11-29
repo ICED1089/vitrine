@@ -47,8 +47,32 @@ text = text[:text.index(marker)] + """            eeveeBreadcrumb("Vitrine owner
 }
 """
 once("struct PremiumBootstrapGroup: HookGroup { }",
-     "struct VitrineInactiveGroup: HookGroup { }\nstruct PremiumBootstrapGroup: HookGroup { }")
+     """// Runtime marker: Vitrine must distinguish this restricted profile from a full Eevee.
+@objc(VitrineEeveeOwnershipProfile)
+final class VitrineEeveeOwnershipProfile: NSObject { }
+struct VitrineInactiveGroup: HookGroup { }
+struct PremiumBootstrapGroup: HookGroup { }""")
+once('        eeveeBreadcrumb("Tweak init() entered")',
+     '        eeveeBreadcrumb("Tweak init() entered")\n        UserDefaults.lyricsSource = .notReplaced\n        eeveeBreadcrumb("Vitrine owns lyrics; Eevee lyrics disabled")')
 entry.write_text(text)
+
+# A saved preference from a previous standalone Eevee build must never re-enable its lyrics.
+lyrics_prefs = src / "Lyrics/Models/Settings/LyricsSource+UserDefaults.swift"
+body = lyrics_prefs.read_text()
+old = """        get {
+            if let rawValue = container.object(forKey: lyricsSourceKey) as? Int {
+                return LyricsSource(rawValue: rawValue) ?? .defaultSource
+            }
+
+            return LyricsSource.defaultSource
+        }
+        set (newSource) {
+            container.set(newSource.rawValue, forKey: lyricsSourceKey)
+        }"""
+if body.count(old) != 1:
+    raise SystemExit("Unexpected Eevee lyrics preference layout")
+lyrics_prefs.write_text(body.replace(old, """        get { .notReplaced }
+        set { container.set(LyricsSource.notReplaced.rawValue, forKey: lyricsSourceKey) }"""))
 
 # Explicitly allow only the reviewed account/ad/privacy source files.
 # Non-owned Orion hooks, including DefaultGroup hooks that would otherwise
@@ -121,7 +145,11 @@ old = 'container.object(forKey: cleanShareLinksKey) as? Bool ?? false'
 new = 'container.object(forKey: "spotifyglass.cleanSharedLinks") as? Bool ?? !container.bool(forKey: "spotifyglass.stock")'
 if body.count(old) != 1:
     raise SystemExit("Unexpected link-cleaning preference")
-prefs.write_text(body.replace(old, new).replace('container.set(newValue, forKey: cleanShareLinksKey)', 'container.set(newValue, forKey: "spotifyglass.cleanSharedLinks")'))
+body = body.replace(old, new).replace('container.set(newValue, forKey: cleanShareLinksKey)', 'container.set(newValue, forKey: "spotifyglass.cleanSharedLinks")')
+old_debug = 'private static let debugLoggingEnabledKey = "debugLoggingEnabled"'
+if body.count(old_debug) != 1:
+    raise SystemExit("Unexpected Eevee debug preference")
+prefs.write_text(body.replace(old_debug, 'private static let debugLoggingEnabledKey = "spotifyglass.eevee.debugLogging"'))
 if "VitrineInactiveGroup().activate()" in "\n".join(p.read_text() for p in src.rglob("*.x.swift")):
     raise SystemExit("Inactive group must never be activated")
 if len(disabled) < 20:

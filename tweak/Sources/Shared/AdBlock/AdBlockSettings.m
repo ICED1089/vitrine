@@ -37,6 +37,24 @@ static UIViewController *adFlagsPage(void) {
     ] footer:nil];
 }
 
+// The combined profile exposes only settings backed by active Eevee modules.
+#if SG_EEVEE_OWNERSHIP
+UIViewController *SGEeveeSettingsPage(void) {
+    return [[SGModPage alloc] initWithTitle:@"Eevee Settings" intro:SGRestartNote sections:@[
+        SGNotedSection(@"Ownership", @[
+            SGStatRow(@"Eevee version", ^NSString *{ return @"7.5.0"; }),
+            SGStatRow(@"Account and ads modules", ^NSString *{ return @"Eevee"; }),
+            SGStatRow(@"Lyrics, appearance and player", ^NSString *{ return @"Vitrine"; }),
+        ], @"Only active Eevee settings are shown. Spotify remains responsible for account entitlements."),
+        SGPrivacySection(),
+        SGSection(@"Diagnostics", @[
+            SGOptionRow(@"Eevee debug logging", @"Enable additional Eevee diagnostic messages", @"spotifyglass.eevee.debugLogging"),
+            SGActionRow(@"Restart Spotify", nil, ^{ SGRestartSpotify(); }),
+        ]),
+    ] footer:nil];
+}
+#endif
+
 // The switches first and what they have stopped last, so the counters bury no setting.
 UIViewController *SGAdsSettingsPage(void) {
     NSMutableArray<SGModRow *> *counts = [NSMutableArray array];
@@ -72,9 +90,11 @@ UIViewController *SGAdsSettingsPage(void) {
 
     #if SG_EEVEE_OWNERSHIP
     return [[SGModPage alloc] initWithTitle:@"Premium, ads & privacy" intro:SGRestartNote sections:@[
-        SGNotedSection(@"Eevee ownership", @[SGStatRow(@"Account and ads modules", ^NSString *{ return @"Eevee (experimental)"; })], @"Vitrine's duplicate modules are inactive in this build. Spotify determines access to paid services. Vitrine counters do not measure Eevee."),
+        SGNotedSection(@"Eevee ownership", @[
+            SGStatRow(@"Account and ads modules", ^NSString *{ return @"Eevee (experimental)"; }),
+            SGPageRow(@"Eevee Settings", ^UIViewController *{ return SGEeveeSettingsPage(); }),
+        ], @"Vitrine's duplicate modules are inactive in this build. Spotify determines access to paid services. Vitrine counters do not measure Eevee."),
         SGNotedSection(@"Podcasts", @[sponsorBlock, sponsorBlockPage], @"Vitrine owns SponsorBlock."),
-        SGPrivacySection(),
     ] footer:nil];
     #endif
     return [[SGModPage alloc] initWithTitle:@"Premium, ads & privacy" intro:SGRestartNote sections:@[
