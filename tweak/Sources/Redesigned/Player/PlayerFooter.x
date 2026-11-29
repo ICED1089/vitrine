@@ -32,6 +32,7 @@
 #import "Core/SGCore.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Headers/SPTEncoreIconView.h"
+#import "Shared/Navigation/Links.h"
 #import "Player.h"
 #import <objc/message.h>
 
@@ -61,6 +62,7 @@ static NSString *const kConnectSymbol = @"airplayaudio", *const kQueueSymbol = @
 static char kEncoreKey;
 static char kConnectKey, kShareKey, kTrimmerKey, kSharedByKey, kQueueKey, kQueueIconKey, kLyricsGlyphKey, kReachKey, kRowKey;
 static __weak SGRGlyphButton *sg_lyricsGlyph;
+static char kQueueFallbackKey;
 
 // The view the footer's stack view arranges around `view`.
 static UIView *arrangedAround(UIView *view, UIView *host) {
@@ -283,6 +285,33 @@ static void standInForQueue(SPTEncoreIconView *icon) {
 
 #pragma mark - the row
 
+// Some Spotify player layouts supply no QueueButtonNowPlaying control (also documented
+// in Retrine PlayerFooter.x). Preserve Spotify’s control when present. Otherwise reuse
+// Vitrine’s existing DJ queue navigation, leaving access decisions to Spotify.
+static void placeQueueFallback(UIView *host, UIView *nativeQueue, CGPoint center) {
+    SGRGlyphButton *button = objc_getAssociatedObject(host, &kQueueFallbackKey);
+    if (nativeQueue) {
+        [button removeFromSuperview];
+        return;
+    }
+    if (!button) {
+        button = [SGRGlyphButton buttonWithSymbol:kQueueSymbol pointSize:kLyricsGlyphSize title:@"Queue"];
+        button.glyph.tintColor = SGRPrimary();
+        button.accessibilityIdentifier = @"vitrine.player.queueFallback";
+        button.onTap = ^{
+            if (!SGOpenSpotifyURI([NSURL URLWithString:@"spotify:now-playing:queue"]))
+                SGLog(@"redesign player: queue fallback could not dispatch URI");
+        };
+        objc_setAssociatedObject(host, &kQueueFallbackKey, button, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        SGLog(@"redesign player: native queue missing, added queue fallback");
+    }
+    if (button.superview != host) [host addSubview:button];
+    button.bounds = CGRectMake(0, 0, 44, 44);
+    button.center = center;
+    if (SGRPlayerSpotifyIcons())
+        SGRPlayerEncoreGlyphIn(button, @"queue").transform = CGAffineTransformMakeScale(0.85, 0.85);
+}
+
 static UIView *connectGlyphIn(UIView *holder) {
     __block UIView *glyph = nil;
     SGForEachView(holder, ^(UIView *view) {
@@ -480,11 +509,13 @@ void SGRPlayerLowerRow(UIView *row) {
     // Lyrics on the line of Spotify's own glyphs, not the unit's middle: with Spotify's AI prompt bar on the player
     // (Labs > Agent button) the unit is taller than the row and its middle falls on the bar. The queue's arranged view
     // is moved sideways only, so its middle is the row's.
-    CGFloat rowY = queue.window ? round([queue convertPoint:CGPointMake(CGRectGetMidX(queue.bounds), CGRectGetMidY(queue.bounds)) toView:host].y) : middleY;
+    UIView *rowReference = queue.window ? queue : (glyph.window ? glyph : nil);
+    CGFloat rowY = rowReference ? round([rowReference convertPoint:CGPointMake(CGRectGetMidX(rowReference.bounds), CGRectGetMidY(rowReference.bounds)) toView:host].y) : middleY;
     SGRGlyphButton *lyrics = SGRPlayerLyricsGlyphIn(host);
     lyrics.bounds = CGRectMake(0, 0, 44, 44);
     lyrics.center = CGPointMake(round(width * (rtl ? kTrailing : kLeading)), rowY);
     SGRPlayerLyricsChanged();
+    placeQueueFallback(host, queue, CGPointMake(round(width * (rtl ? kLeading : kTrailing)), rowY));
 
     SGRPlayerLowerRow(host);
     SGRPlayerCoverConnect(arrangedAround(connect, host), glyph);
