@@ -1,6 +1,6 @@
 # Feature ownership
 
-Experimental combined profile, now based on Vitrine beta.18 and the previously reviewed Eevee 7.5.0 (pinned source commit `f0b296b67d7de418409a680cee4f003d1a167720`).
+Experimental combined profile: Vitrine beta.18 and Eevee 7.5.1 (pinned source commit `85d61ac2efffbdc5e0c5298e692fca74ef797f63`).
 
 | Area | Combined profile owner |
 | --- | --- |
@@ -30,4 +30,4 @@ The restricted Eevee binary carries an Objective-C runtime marker, forces its ly
 
 All 36 upstream commits were merged while retaining the existing ownership profile and build caches. The November 29 beta.17 combined build on Spotify 9.2.2 succeeded (Actions run 46296478940); device validation is still not recorded. Beta.18 classifies 9.2.2 and 9.2.4 as likely to work, not fully supported. Neither beta.18 nor Spotify 9.2.6 has been verified in this fork.
 
-Eevee 7.5.1 was released December 1 and supports Spotify 9.2.0 and 9.2.2. It changes startup activation and adds native C/Objective-C audio effects outside the existing Swift hook filter. Keep 7.5.0 pinned until a separate review verifies ownership of the new audio modules and that the profile does not introduce new entitlement or download behavior. Do not simply change the pin.
+Eevee 7.5.1 was released December 1 and supports Spotify 9.2.0 and 9.2.2. The restricted profile keeps Vitrine as the sole owner of speed, pitch, equalizer, audio clock, lyrics, karaoke, appearance and flags. The updated preparation script suppresses the new audio and offline-lyrics startup calls, disables the audio activation entry points and native installer, checks native audio sources for automatic initialization, and continues to isolate non-owned Swift hooks. The build skips Eevee's unused karaoke shader. No new entitlement or download module is activated by this integration; existing upstream account/ad modules may have changed in this release and their behavior is not certified. Spotify remains responsible for access. Compilation and device testing are still required. The previous 7.5.0 beta.18 integration remains recoverable at commit `fa372ece7f1b4bf2b8bcda12b78c05cdc5915b0e`.

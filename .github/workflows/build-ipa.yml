@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       include_eevee:
-        description: "Include EeveeSpotify v7.5.0 (experimental ownership profile)"
+        description: "Include EeveeSpotify v7.5.1 (experimental ownership profile)"
         required: false
         default: true
         type: boolean
@@ -136,7 +136,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: SideloadLabs/EeveeSpotifyReincarnated
-          ref: f0b296b67d7de418409a680cee4f003d1a167720
+          ref: 85d61ac2efffbdc5e0c5298e692fca74ef797f63
           path: eevee
           submodules: recursive
 
@@ -200,7 +200,7 @@ jobs:
         run: |
           set -euo pipefail
           export PATH="$(brew --prefix make)/libexec/gnubin:$PATH"
-          make package FINALPACKAGE=1
+          make package FINALPACKAGE=1 SKIP_KARAOKE_SHADER=1
 
       - name: Save Orion preprocessor
         if: inputs.include_eevee && steps.eevee-package.outputs.cache-hit != 'true' && steps.orion-cache.outputs.cache-hit != 'true' && hashFiles('theos/vendor/orion/.theos_build/theos_build_commit') != ''
@@ -225,11 +225,11 @@ jobs:
           path: eevee/packages
           key: ${{ steps.eevee-package.outputs.cache-primary-key }}
 
-      - name: Include EeveeSpotify v7.5.0
+      - name: Include EeveeSpotify v7.5.1
         if: inputs.include_eevee
         shell: bash
         env:
-          EEVEE_VERSION: '7.5.0'
+          EEVEE_VERSION: '7.5.1'
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -252,7 +252,7 @@ jobs:
           test -d "$FRAMEWORK"
           test -d "$BUNDLE"
           # Keep Vitrine's existing extensions, app metadata and minimum iOS version.
-          # The v7.5.0 upstream no-patch workflow no longer injects zxPluginsInject.
+          # Preserve Vitrine's existing signing and app-extension handling.
           cyan -i "$BASE_IPA" -o "$COMBINED_IPA" -f "$DYLIB" "$FRAMEWORK" "$BUNDLE" -s --overwrite
           python3 - "$BASE_IPA" "$COMBINED_IPA" <<'PY'
           import plistlib
@@ -305,7 +305,7 @@ jobs:
       - uses: actions/upload-artifact@v5
         if: inputs.upload_method != 'filebin'
         with:
-          name: vitrine${{ inputs.include_eevee && '-Eevee-7.5.0' || '' }}.ipa
+          name: vitrine${{ inputs.include_eevee && '-Eevee-7.5.1' || '' }}.ipa
           path: out/*.ipa
           if-no-files-found: error
           compression-level: 0

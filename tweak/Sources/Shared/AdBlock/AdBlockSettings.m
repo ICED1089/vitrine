@@ -42,7 +42,7 @@ static UIViewController *adFlagsPage(void) {
 UIViewController *SGEeveeSettingsPage(void) {
     return [[SGModPage alloc] initWithTitle:@"Eevee Settings" intro:SGRestartNote sections:@[
         SGNotedSection(@"Ownership", @[
-            SGStatRow(@"Eevee version", ^NSString *{ return @"7.5.0"; }),
+            SGStatRow(@"Eevee version", ^NSString *{ return @"7.5.1"; }),
             SGStatRow(@"Account and ads modules", ^NSString *{ return @"Eevee"; }),
             SGStatRow(@"Lyrics, appearance and player", ^NSString *{ return @"Vitrine"; }),
         ], @"Only active Eevee settings are shown. Spotify remains responsible for account entitlements."),

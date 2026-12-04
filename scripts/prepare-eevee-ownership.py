@@ -5,7 +5,7 @@ import re
 import subprocess
 import sys
 
-PIN = "f0b296b67d7de418409a680cee4f003d1a167720"
+PIN = "85d61ac2efffbdc5e0c5298e692fca74ef797f63"
 root = pathlib.Path(sys.argv[1]).resolve()
 actual = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
 if actual != PIN:
@@ -27,13 +27,21 @@ for call in (
     "activateHomeGradient()", "activateArtistHides()", "activatePlaylistHides()",
     "HideJam.activate()", "activateRemoteFlags()", "activateRatingPromptBlock()",
     "activateEeveeCrossfadeForce()", "activateCarPlayCrashFix()",
-    "activatePixieAuthenticationCapture()",
+    "activatePixieAuthenticationCapture()", "activateSpeedPitch()",
+    "NativeOfflineLyrics.shared.start()", "EeveeOfflineLyricsDownloader.shared.start()",
+    "activateNebulaAttributes()",
 ):
     once("        " + call + "\n")
 
 once("""        if UserDefaults.patchType.isPatching,
            NSClassFromString(LocalPlaylistDownloadHeaderHook.targetName) != nil {
             LocalPlaylistDownloadGroup().activate()
+        }
+""")
+# Keep the new offline-lyrics logging and experiment startup inactive as well.
+once("        _ = pixieStartupLog\n")
+once("""        if UserDefaults.experimentsOptions.showInstagramDestination {
+            RemoteFlags.shared.force(InstagramShareFlags.all, by: "Instagram")
         }
 """)
 # 9.2.2 follows the upstream 9.1+ hook target. Do not activate duplicate
@@ -55,6 +63,47 @@ struct PremiumBootstrapGroup: HookGroup { }""")
 once('        eeveeBreadcrumb("Tweak init() entered")',
      '        eeveeBreadcrumb("Tweak init() entered")\n        UserDefaults.lyricsSource = .notReplaced\n        eeveeBreadcrumb("Vitrine owns lyrics; Eevee lyrics disabled")')
 entry.write_text(text)
+
+# Vitrine owns audio effects. In addition to suppressing startup, disable the
+# native installer so an accidental call cannot install Eevee audio hooks.
+audio = root / "Sources/EeveeSpotifyC/SpeedPitch/EeveeSpeedPitch.m"
+body = audio.read_text()
+start = "BOOL EeveeSpeedPitchInstall(BOOL pitchFollowsSpeed, void (^log)(NSString *message)) {"
+end = "\nBOOL EeveeSpeedPitchSpeedAvailable(void) {"
+if body.count(start) != 1 or body.count(end) != 1:
+    raise SystemExit("Unexpected Eevee native audio installer")
+i, j = body.index(start), body.index(end)
+if i >= j:
+    raise SystemExit("Unexpected native audio installer order")
+audio.write_text(body[:i] + start + "\n    return NO; // Vitrine is the sole audio engine owner.\n}\n" + body[j:])
+
+# Disable the Swift activation entry points, including the equalizer observer.
+# The implementation remains available at link time, but no audio hooks or route
+# observers should be started from the restricted profile.
+for name in ("SpeedPitch", "Equalizer"):
+    path = src / "Player" / (name + ".swift")
+    body = path.read_text()
+    start = "    static func activate() {\n"
+    end = "\n    }\n}"
+    if body.count(start) != 1:
+        raise SystemExit("Unexpected Eevee audio activation: " + name)
+    i = body.index(start)
+    j = body.find(end, i)
+    if j < 0:
+        raise SystemExit("Unexpected Eevee audio activation end: " + name)
+    path.write_text(body[:i] + start + "        // Vitrine owns audio effects.\n" + body[j:])
+
+# The new native audio sources must not install hooks automatically. The clock
+# hooks are named groups; only explicit installation would activate them.
+native = root / "Sources/EeveeSpotifyC"
+for directory in ("SpeedPitch", "Equalizer"):
+    for path in sorted((native / directory).rglob("*")):
+        if path.suffix not in {".m", ".mm", ".x", ".xm", ".c", ".cpp"}:
+            continue
+        body = path.read_text()
+        if re.search(r"%ctor\b|__attribute__\s*\(\(\s*constructor\b|(?m:^\s*\+\s*\(void\)\s*load\b)", body):
+            raise SystemExit("Unexpected automatic native audio initializer: " + str(path))
+print("Vitrine owns audio: Eevee speed, pitch, EQ and audio clock activation disabled.")
 
 # A saved preference from a previous standalone Eevee build must never re-enable its lyrics.
 lyrics_prefs = src / "Lyrics/Models/Settings/LyricsSource+UserDefaults.swift"
@@ -134,14 +183,14 @@ for path in sorted(src.rglob("*.x.swift")):
 # Vitrine's privacy UI controls the selected Eevee implementations.
 privacy = src / "Privacy/TelemetryBlock.x.swift"
 body = privacy.read_text()
-old = 'get { container.bool(forKey: "eeveeBlockTelemetry") }'
+old = 'get { container.object(forKey: "eeveeBlockTelemetry") as? Bool ?? true }'
 new = 'get { container.object(forKey: "spotifyglass.blockTelemetry") as? Bool ?? !container.bool(forKey: "spotifyglass.stock") }'
 if body.count(old) != 1:
     raise SystemExit("Unexpected telemetry preference")
 privacy.write_text(body.replace(old, new).replace('container.set(newValue, forKey: "eeveeBlockTelemetry")', 'container.set(newValue, forKey: "spotifyglass.blockTelemetry")'))
 prefs = src / "Shared/Models/Extensions/UserDefaults+Extension.swift"
 body = prefs.read_text()
-old = 'container.object(forKey: cleanShareLinksKey) as? Bool ?? false'
+old = 'container.object(forKey: cleanShareLinksKey) as? Bool ?? true'
 new = 'container.object(forKey: "spotifyglass.cleanSharedLinks") as? Bool ?? !container.bool(forKey: "spotifyglass.stock")'
 if body.count(old) != 1:
     raise SystemExit("Unexpected link-cleaning preference")
