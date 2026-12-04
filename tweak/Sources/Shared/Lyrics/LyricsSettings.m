@@ -8,6 +8,9 @@
 
 SGModSection *SGLyricsSourcesSection(BOOL namingSource) {
     SGModRow *sources = SGPageRow(@"Sources", ^UIViewController *{ return SGLyricsSourcesPage(); });
+    NSMutableArray<NSString *> *providerNames = [NSMutableArray array];
+    for (SGLyricsProvider *provider in SGLyricsAllProviders()) if (provider.name.length) [providerNames addObject:provider.name];
+    sources.searchAliases = providerNames;
     sources.value = ^NSString *{
         // The first one asked and how many follow it, short enough to sit beside the title.
         NSArray<NSString *> *order = SGLyricsOrder();
@@ -26,9 +29,9 @@ SGModSection *SGLyricsSourcesSection(BOOL namingSource) {
     // Spicy Lyrics' terms ask for its credit wherever its lines show (Shared/LyricsSources/SpicyLyrics.m), so the switch
     // says so, or its credit under the lyrics reads as the switch not working (issue #20).
     if (namingSource) [rows addObject:SGOptionRow(@"Show source", @"Spicy Lyrics is always credited after the last line: its terms ask for it", SGKeyLyricsCredit)];
-#if SG_EEVEE_OWNERSHIP
+    #if SG_EEVEE_OWNERSHIP
     [rows addObject:SGStatRow(@"Lyrics owner", ^NSString *{ return SGEeveeLyricsOn() ? @"Eevee conflict" : @"Vitrine"; })];
-#endif
+    #endif
     if (SGEeveeLyricsOn()) {
         [rows addObject:SGOptionRow(@"Use these sources anyway", @"Only if EeveeSpotify's lyrics are really off", SGKeyLyricsBesideEevee)];
         return SGNotedSection(@"Sources", rows, @"EeveeSpotify's lyrics are on, so it answers Spotify's lyrics and these sources stay "

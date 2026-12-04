@@ -78,13 +78,13 @@ UIViewController *SGAdsSettingsPage(void) {
         SGWithSymbol(SGOptionRow(@"Hide ads", nil, SGKeyHideAds), @"speaker.slash"),
         SGWithSymbol(SGOptionRow(@"Hide upsells", nil, SGKeyHideUpsells), @"hand.raised"), nil];
     if (!SGRedesignedUIStored()) [ads addObject:SGWithSymbol(SGOptionRow(@"Hide the video carousel in Search", nil, SGKeyHideSearchVideos), @"play.rectangle.on.rectangle")];
-    [ads addObject:SGWithSymbol(SGPageRow(@"Ad and upsell flags", ^UIViewController *{ return adFlagsPage(); }), @"flag")];
+    [ads addObject:SGWithSymbol(SGIndexedPageRow(@"Ad and upsell flags", ^UIViewController *{ return adFlagsPage(); }), @"flag")];
 
     SGModRow *sponsorBlock = SGWithSymbol(SGOptionRow(@"SponsorBlock",
                                                       @"Skip sponsored segments and filler in episodes",
                                                       SGKeySponsorBlockEnabled), @"shield.lefthalf.filled");
     sponsorBlock.changed = ^(BOOL on) { SGSponsorBlockPreferencesDidChange(); };
-    SGModRow *sponsorBlockPage = SGWithSymbol(SGPageRow(@"Categories & behavior", ^UIViewController *{ return SGSponsorBlockSettingsPage(); }), @"slider.horizontal.3");
+    SGModRow *sponsorBlockPage = SGWithSymbol(SGIndexedPageRow(@"Categories & behavior", ^UIViewController *{ return SGSponsorBlockSettingsPage(); }), @"slider.horizontal.3");
     sponsorBlockPage.value = ^NSString *{ return SGSponsorBlockSummary(); };
     sponsorBlockPage.waitsOn = SGKeySponsorBlockEnabled;
 
@@ -92,7 +92,7 @@ UIViewController *SGAdsSettingsPage(void) {
     return [[SGModPage alloc] initWithTitle:@"Premium, ads & privacy" intro:SGRestartNote sections:@[
         SGNotedSection(@"Eevee ownership", @[
             SGStatRow(@"Account and ads modules", ^NSString *{ return @"Eevee (experimental)"; }),
-            SGPageRow(@"Eevee Settings", ^UIViewController *{ return SGEeveeSettingsPage(); }),
+            SGIndexedPageRow(@"Eevee Settings", ^UIViewController *{ return SGEeveeSettingsPage(); }),
         ], @"Vitrine's duplicate modules are inactive in this build. Spotify determines access to paid services. Vitrine counters do not measure Eevee."),
         SGNotedSection(@"Podcasts", @[sponsorBlock, sponsorBlockPage], @"Vitrine owns SponsorBlock."),
     ] footer:nil];
