@@ -289,7 +289,7 @@ jobs:
           echo "- EeveeSpotify: v${EEVEE_VERSION} (pinned source, experimental ownership profile)" >> "$GITHUB_STEP_SUMMARY"
           echo "- Vitrine source: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
           echo "- Eevee package cache hit: ${{ steps.eevee-package.outputs.cache-hit || 'false' }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Target: Spotify 9.2.2; app extensions preserved; runtime compatibility requires device testing." >> "$GITHUB_STEP_SUMMARY"
+          echo "- Target: supplied Spotify IPA version; app extensions preserved; runtime compatibility requires device testing." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Report build cache usage
         if: always()

@@ -1,6 +1,6 @@
 # Feature ownership
 
-Experimental combined profile for Spotify 9.2.2, based on Vitrine beta.17 and Eevee 7.5.0 (pinned source commit `f0b296b67d7de418409a680cee4f003d1a167720`).
+Experimental combined profile, now based on Vitrine beta.18 and the previously reviewed Eevee 7.5.0 (pinned source commit `f0b296b67d7de418409a680cee4f003d1a167720`).
 
 | Area | Combined profile owner |
 | --- | --- |
@@ -25,3 +25,9 @@ The combined profile is the default workflow option; turn it off for standalone 
 ## Lyrics ownership and Eevee settings
 
 The restricted Eevee binary carries an Objective-C runtime marker, forces its lyrics source to `notReplaced`, and does not activate its lyrics hook groups. Vitrine recognizes that profile without relying on the old saved Eevee lyrics preference. An unrecognized independent Eevee keeps the usual conflict safeguard. The combined build offers **Mod Settings → Eevee Settings**, a restricted page for privacy and debug logging using the existing Vitrine preference store. UI, lyrics and other non-owned Eevee controls are deliberately omitted. Test existing-install migration and word-timed lyrics on Spotify 9.2.2 before declaring the fix verified.
+
+## Beta.18 integration (2026-12-04)
+
+All 36 upstream commits were merged while retaining the existing ownership profile and build caches. The November 29 beta.17 combined build on Spotify 9.2.2 succeeded (Actions run 46296478940); device validation is still not recorded. Beta.18 classifies 9.2.2 and 9.2.4 as likely to work, not fully supported. Neither beta.18 nor Spotify 9.2.6 has been verified in this fork.
+
+Eevee 7.5.1 was released December 1 and supports Spotify 9.2.0 and 9.2.2. It changes startup activation and adds native C/Objective-C audio effects outside the existing Swift hook filter. Keep 7.5.0 pinned until a separate review verifies ownership of the new audio modules and that the profile does not introduce new entitlement or download behavior. Do not simply change the pin.
