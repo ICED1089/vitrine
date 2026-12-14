@@ -103,6 +103,10 @@ void SGLyricsPrefetch(NSString *trackID);
 // track Spotify has none for to the donor, and the walk to pass Genius over. Safe from any thread.
 NSInteger SGLyricsSpotifyHas(NSString *trackID);
 void SGLyricsNoteSpotifyHas(NSString *trackID, BOOL has);
+// How many times a table the player-track hook fills was emptied (the notes above, Karaoke's seen tracks): the hook
+// notes a track it has noted before only when this has moved. Safe from any thread.
+unsigned SGLyricsNotesEpoch(void);
+void SGLyricsNotesEmptied(void);
 // The remote-config values the lyrics feature forces while a source is on, nil for any other flag:
 // the player gives its cards this long to load before it shows the list without the slow ones, and
 // a source of the mod's can take longer than Spotify's default to answer.
@@ -160,7 +164,6 @@ NSArray<NSString *> *SGLyricsTranslationLanguageNames(void);
 NSString *SGLyricsTranslationLanguage(void);
 
 
-// The sources themselves, each in its own file.
 extern SGLyricsAsk SGBiniLyricsAsk;
 extern SGLyricsAsk SGMusixmatchAsk;
 // Musixmatch's community translations of a track into `language`, by SGMusixmatchLineKey of each original
@@ -199,6 +202,9 @@ NSArray<SGKaraokeLine *> *SGLyricsPieceLines(NSString *body, BOOL krc);
 NSString *SGLyricsMatchKey(NSString *text);
 NSString *SGLyricsLeadArtist(NSString *artist);
 BOOL SGLyricsSameArtist(NSString *credited, NSString *artist);
+// Whether the track's artist is in a to z and the credited name in another script ("JJ Lin", 林俊杰), so they
+// cannot be compared. SGLyricsSameArtist takes such a pair as the same; the caller has the title and length decide.
+BOOL SGLyricsOtherScript(NSString *credited, NSString *artist);
 // What the two catalogs are asked as: a browser.
 #define SGLyricsBrowserAgent @"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
 // KuGou.m. A download's base64 content as lines, nil when it is not KRC or holds no timed line.
@@ -264,9 +270,27 @@ void SGLyricsDropChoice(NSString *trackID, NSString *key);
 extern NSNotificationName const SGLyricsSourceChosenNotification;
 // LyricsSources.m, for LyricsPick.m: the query a walk would start with, and a picked answer kept as the walk's.
 SGLyricsQuery *SGLyricsQueryFor(NSString *trackID);
+// Names a track the player has not named, for a walk asked for a track that is not playing (Pixie's offline lyrics).
+// Main queue, before SGLyricsFetch.
+void SGLyricsNoteTrackNames(NSString *trackID, NSString *title, NSString *artist);
 // How many source requests have failed since launch; any thread.
 NSUInteger SGLyricsFailures(void);
 void SGLyricsKeepChosen(NSString *trackID, SGLyricsResult *result);
 // The walk's kept answer for the track: a result, NSNull for none, nil when not kept; and that put back.
 id SGLyricsKeptAnswer(NSString *trackID);
 void SGLyricsRestoreKept(NSString *trackID, id kept);
+// Forgets everything kept for the track, its pick, its saved lyrics and the sources' own answers, and asks for
+// its lyrics as on a first play, for the "Fetch Lyrics Again" of the player's ⋯. Main queue.
+void SGLyricsFetchAgain(NSString *trackID);
+void SGMusixmatchForget(NSString *trackID);
+void SGSpicyLyricsForget(NSString *trackID);
+
+// LyricsCache.m. The walk's answers on disk, a file a track, read under the `order` they were saved under
+// (another order's file is no answer). `done` is called on the main queue, with nil for none and `expired`
+// when the lyrics are due to be asked for again. A nil track deletes every file. Only Spotify's own ids
+// are kept: a local file's read gives nil and its save does nothing.
+void SGLyricsCacheRead(NSString *trackID, NSString *order, void (^done)(SGLyricsResult *result, BOOL expired));
+void SGLyricsCacheSave(NSString *trackID, NSString *order, SGLyricsResult *result);
+void SGLyricsCacheDelete(NSString *trackID);
+// The Lyrics page's row: how many songs are saved and their size, and a tap that deletes them.
+SGModRow *SGSavedLyricsRow(void);

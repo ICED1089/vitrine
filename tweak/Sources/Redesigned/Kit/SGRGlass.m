@@ -53,7 +53,6 @@ static UIView *glassContent(UIView *glass) {
     return glass;
 }
 
-// The film that makes a shape prominent, inside the effect's own content view so the corners clip it.
 static void keepFilm(UIView *shape, BOOL prominent, SGRGlassMode mode) {
     if (mode == SGRGlassModeSolid) {
         shape.backgroundColor = prominent ? [SGRSolidGlassFill() colorWithAlphaComponent:0.26] : SGRSolidGlassFill();
@@ -116,7 +115,8 @@ static UIView *glassInside(UIView *control, const void *key, CGSize size, BOOL c
         SGShapeGlass(shape, MIN(size.width, size.height) / 2, capsule);
     }
     keepFilm(shape, prominent, mode);
-    // Every glass inside a control answers a press below iOS 26, as UIGlassEffect.isInteractive does on it.
+    // Every glass inside a control answers a press below iOS 26. From 26 it does not: the shape takes no touches,
+    // and UIGlassEffect.isInteractive reacts only to touches its own view receives.
     if (mode == SGRGlassModeLegacy) SGGlassInteractive(control, shape);
     CGPoint middle = CGPointMake(CGRectGetMidX(control.bounds), CGRectGetMidY(control.bounds));
     if (!CGPointEqualToPoint(shape.center, middle)) shape.center = middle;
@@ -184,6 +184,17 @@ BOOL SGRGlassGroupMenuOpen(UIView *control) {
     return glassGroupForSource(control).source != nil;
 }
 
+// Library Create presents from a small placement token inside the native plus
+// button, not necessarily from the button itself. Keep this workaround local
+// to the legacy Library group rather than changing Home or native iOS 26.
+static BOOL libraryCreateGroup(UIView *source) {
+    if (!SGBelowiOS26()) return NO;
+    for (UIView *view = source; view; view = view.superview) {
+        if ([view.accessibilityIdentifier isEqualToString:@"YourLibraryHeader.plus"]) return YES;
+    }
+    return NO;
+}
+
 static void animateGroupReturn(CALayer *layer, NSString *keyPath, CGFloat from, CGFloat to, BOOL additive) {
     CABasicAnimation *animation = [CABasicAnimation animationWithKeyPath:keyPath];
     animation.fromValue = @(from);
@@ -211,6 +222,22 @@ void SGRGlassGroupMenuTransition(UIView *source, BOOL opening, id<UIContextMenuI
         group.source = nil;
     }
     NSMapTable<UIView *, NSNumber *> *alphas = group.peerAlphas;
+    if (libraryCreateGroup(source)) {
+        // Encore re-renders its buttons on playback changes and writes alpha=1
+        // while the group's holder is still hidden. Only gate those writes.
+        // The existing morph writes layer.opacity directly and remains free to
+        // animate the anchor. Clearing source before return releases the guard.
+        __weak SGRGlassGroup *weakGroup = group;
+        for (UIView *peer in alphas) {
+            if (opening) {
+                SGRSetTemporaryAlphaGuard(peer, ^BOOL {
+                    return weakGroup.source != nil;
+                });
+            } else {
+                SGRSetTemporaryAlphaGuard(peer, nil);
+            }
+        }
+    }
     if (!opening) group.peerAlphas = nil;
     BOOL expands = !opening && (animator || animated) && !UIAccessibilityIsReduceMotionEnabled();
     void (^changes)(void) = ^{
@@ -496,7 +523,7 @@ CGColorRef SGRSheetCardFill(void) {
 // device menu's -- fills its host. That one is not a card: tinted like one it laid a white 12% film over the whole
 // page, so it goes clear with the rest of the sheet's grey.
 BOOL SGRIsSwiftUICard(UIView *view) {
-    if (![NSStringFromClass(view.class) hasPrefix:@"SwiftUI"]) return NO;
+    if (!SGClassStartsWith(view.class, @"SwiftUI")) return NO;
     UIView *host = view.superview;
     CGSize size = view.bounds.size;
     if (host && size.width >= 1 && size.height >= 200 && size.width >= host.bounds.size.width - 1) return NO;
@@ -588,7 +615,6 @@ void SGRThickenSheetGlass(UIView *glass, CGFloat cornerRadius) {
     UIView *body = bodyLayer(host, &kSheetBodyKey);
     UIColor *tint = SGRReduceTransparency() ? SGRSolidGlassFill() : [UIColor colorWithWhite:1 alpha:0.24];
     if (![body.backgroundColor isEqual:tint]) body.backgroundColor = tint;
-    // The rim: a hairline of light round the pane, drawn over the body.
     UIView *rim = bodyLayer(host, &kSheetRimKey);
     if (rim.layer.borderWidth == 0) {
         rim.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
@@ -698,7 +724,7 @@ static char kSheetChromeGlassKey, kSheetOriginalKey, kShadowHeldKey, kQueueSheet
 // UIKit's shadow round a presented sheet: the UIDropShadowView the pane sits in, a few plain views up.
 static UIView *dropShadowOf(UIView *v) {
     for (UIView *up = v.superview; up && ![up isKindOfClass:UIWindow.class]; up = up.superview) {
-        if ([NSStringFromClass(up.class) isEqualToString:@"UIDropShadowView"]) return up;
+        if (SGClassIs(up.class, @"UIDropShadowView")) return up;
     }
     return nil;
 }
@@ -896,10 +922,7 @@ static UIView *chromeSheetView(UIView *v) {
     CGFloat wide = v.bounds.size.width * SGRSheetBandShare;
     for (UIView *sub in v.subviews) stripSheetChrome(sub, glass, wide, 0);
     // Spotify repaints the grey on later passes; SGRRepaint.x keeps clearing it under this root.
-    if (sgr_sheetChromeRoot != v) {
-        sgr_sheetChromeRoot = v;
-        SGRWatchSheetPaint(v);
-    }
+    SGRSetSheetPaintRoot(v);
     return glass;
 }
 
