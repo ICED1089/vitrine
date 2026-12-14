@@ -12,6 +12,10 @@ on:
         required: false
         default: true
         type: boolean
+      pixie:
+        description: "Build in Pixie, the download manager (see docs/pixie.md)"
+        default: false
+        type: boolean
       upload_method:
         description: "Where to put the result"
         default: artifacts
@@ -115,7 +119,7 @@ jobs:
         env:
           SG_EEVEE_OWNERSHIP: ${{ inputs.include_eevee && '1' || '0' }}
           SG_USE_CACHED_TWEAK: ${{ steps.vitrine-cache.outputs.cache-hit == 'true' && '1' || '0' }}
-        run: make release
+        run: make release PIXIE=${{ inputs.pixie && '1' || '0' }}
 
       - name: Save compiled Vitrine package
         if: steps.vitrine-cache.outputs.cache-hit != 'true'

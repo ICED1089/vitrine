@@ -20,6 +20,11 @@
 // on the next call, and a log line says so once.
 void SGRSuppress(UIView *view);
 
+// Temporarily gate Spotify's setAlpha: writes for an individual control. The
+// guard is evaluated at the setter, not on a timer; nil removes it. Does not
+// change current opacity, interaction, accessibility or direct layer animation.
+BOOL SGRSetTemporaryAlphaGuard(UIView *view, BOOL (^guard)(void));
+
 // Digits of one width in the label, kept through Spotify's own setText:, setAttributedText: and
 // setFont: by a runtime subclass of the instance, like SGRSuppress. Idempotent.
 void SGRMonospacedDigits(UILabel *label);
@@ -75,7 +80,8 @@ UIView *SGRFindByIdentifier(UIView *root, NSString *identifier, const void *cach
 // identifiers[i]'s view or nil. For lookups made back to back with nothing between them that changes the tree.
 void SGRFindByIdentifiers(UIView *root, NSArray<NSString *> *identifiers, const void *const cacheKeys[], UIView *__strong found[]);
 
-// The first subview of `host` (not deeper) whose class is named `name` exactly.
+// The first subview of `host` (not deeper) whose class is named `name` exactly. `name` must be a string literal
+// (SGClassIs keeps its answers by the address).
 UIView *SGRChildNamed(UIView *host, NSString *name);
 
 // The navigation controller `view` is shown in, by its responders; nil outside one.

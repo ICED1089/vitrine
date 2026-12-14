@@ -50,6 +50,7 @@
 #import "Redesigned/Kit/SGRKit.h"
 #import "Library.h"
 #import "Redesigned/ContextMenu/SGRContextMenuRows.h"
+#import "Redesigned/ContextMenu/ContextMenu.h"
 #import "Redesigned/Search/Search.h"
 
 NSString *const SGRLibraryListIdentifier = @"YourLibraryContent.collectionView";
@@ -74,14 +75,13 @@ static void vanish(UIView *view) {
 
 static UIView *childNamed(UIView *host, NSString *marker) {
     for (UIView *sub in host.subviews) {
-        if ([NSStringFromClass(sub.class) containsString:marker]) return sub;
+        if (SGClassNamed(sub.class, marker)) return sub;
     }
     return nil;
 }
 
 void SGRLibraryClearScrim(UIView *header) {
     if (!SGBelowiOS26()) {
-        // Preserve the existing native/26+ path exactly as before.
         vanish(childNamed(header, @"GradientView"));
         return;
     }
@@ -99,8 +99,8 @@ void SGRLibraryClearScrim(UIView *header) {
         fade.backgroundColor = UIColor.clearColor;
         CAGradientLayer *gradient = [CAGradientLayer layer];
         // The title starts around y=62 in Spotify's header and the chips
-        // start around y=110. The old fade had already lost much of its
-        // opacity where "Your Library" was drawn. Keep the top dark through
+        // start around y=110.
+        // Keep the top dark through
         // the beginning of the title, then dissolve across its lower half.
         // The fade's frame is still clipped at the REAL chip-row origin.
         // Reduce the heavy black cap, but let the softer darkening last
@@ -134,13 +134,17 @@ void SGRLibraryClearScrim(UIView *header) {
 
 // The header's controls, in the order they are to read from the leading edge, leaving out what this build does
 // not have, what Spotify has hidden (a folder shows play or pause, never both) and what has not been laid out.
-static NSMutableArray<UIView *> *controlsIn(UIView *header, NSArray<NSString *> *identifiers, const void *const keys[]) {
+static NSMutableArray<UIView *> *controlsIn(UIView *header, NSArray<NSString *> *identifiers, const void *const keys[], BOOL keepOpenGroup) {
     UIView *controls[identifiers.count];
     SGRFindByIdentifiers(header, identifiers, keys, controls);
     NSMutableArray<UIView *> *found = [NSMutableArray array];
     for (NSUInteger i = 0; i < identifiers.count; i++) {
         UIView *control = controls[i];
-        if (control && !control.hidden && control.alpha > 0.01 && control.bounds.size.width > 1) [found addObject:control];
+        // A Library menu's temporarily transparent controls still occupy their
+        // normal slots; do not reflow the title or the closing morph's target.
+        BOOL menuControl = keepOpenGroup && SGRGlassGroupMenuOpen(control);
+        if (control && !control.hidden && (control.alpha > 0.01 || menuControl) && control.bounds.size.width > 1)
+            [found addObject:control];
     }
     return found;
 }
@@ -190,8 +194,9 @@ static void watchRow(UIView *row, UIView *header, NSArray<UIView *> *(*place)(UI
 
 static NSString *textIn(UIView *label) {
     __block NSString *text = nil;
-    SGForEachView(label, ^(UIView *view) {
-        if (!text && [view isKindOfClass:UILabel.class] && ((UILabel *)view).text.length) text = ((UILabel *)view).text;
+    SGFirstView(label, ^BOOL(UIView *view) {
+        if ([view isKindOfClass:UILabel.class] && ((UILabel *)view).text.length) text = ((UILabel *)view).text;
+        return text != nil;
     });
     return text;
 }
@@ -240,15 +245,16 @@ static const CGFloat kGroupPad = -2;
 
 static NSArray<UIView *> *placeRoot(UIView *header) {
     UIView *spotifyTitle = SGRFindByIdentifier(header, @"YourLibraryHeader.title", &kHeaderTitleKey);
-    SGRWatchLibraryCreateMenu(SGRFindByIdentifier(header, @"YourLibraryHeader.plus", &kPlusKey));
+    UIView *plus = SGRFindByIdentifier(header, @"YourLibraryHeader.plus", &kPlusKey);
+    SGRWatchLibraryCreateMenu(plus);
+    if (SGBelowiOS26()) SGRWatchLegacyLibraryCreateDropdown(plus);
     vanish(spotifyTitle);
     static const void *keys[] = {&kRecentsKey, &kSearchKey, &kPlusKey};
     NSMutableArray<UIView *> *trailing = controlsIn(header, @[
         @"YourLibraryHeader.recents", @"YourLibraryHeader.search", @"YourLibraryHeader.plus",
-    ], keys);
-    __block UIView *face = nil;
-    SGForEachView(header, ^(UIView *view) {
-        if (!face && isFace(view) && view.bounds.size.width > 1) face = view;
+    ], keys, SGBelowiOS26());
+    UIView *face = SGFirstView(header, ^BOOL(UIView *view) {
+        return isFace(view) && view.bounds.size.width > 1;
     });
     if (face) [trailing addObject:face];
     if (!trailing.count) return trailing;
@@ -282,7 +288,7 @@ static NSArray<UIView *> *placeFolder(UIView *header) {
     NSMutableArray<UIView *> *placed = controlsIn(header, @[
         @"YourLibraryFolderHeader.contextMenu", @"YourLibraryFolderHeader.plus",
         @"YourLibraryFolderHeader.play", @"YourLibraryFolderHeader.pause",
-    ], keys);
+    ], keys, NO);
     if (!placed.count && !back) return placed;
 
     CGFloat trailingEdge = placed.count ? placeTrailing(header, placed) : header.bounds.size.width - kRowInset;
@@ -337,7 +343,7 @@ static BOOL inLibraryChips(UIView *view);
 // The cross at the leading end of the chips while a filter is picked (Clear filters, a ClearChipView): a round chip
 // of its own, a grey fill with the icon in it.
 static BOOL isClearChip(UIView *view) {
-    return [NSStringFromClass(view.class) hasSuffix:@"ClearChipView"];
+    return SGClassEndsWith(view.class, @"ClearChipView");
 }
 
 static void unclipChip(UIView *chip) {
@@ -377,14 +383,14 @@ static void glassChips(UIView *header) {
     UIView *chips = SGRFindByIdentifier(header, @"Components.UI.FilterChips", &kChipsKey);
     if (!chips) return;
     SGForEachView(chips, ^(UIView *v) {
-        if (![NSStringFromClass(v.class) isEqualToString:@"EncoreConsumerMobile_BaseKit.FilterChipView"] && !isClearChip(v)) return;
+        if (!SGClassIs(v.class, @"EncoreConsumerMobile_BaseKit.FilterChipView") && !isClearChip(v)) return;
         glassChip(v);
         watchChip(v);
     });
 }
 
 static BOOL isChipView(UIView *view) {
-    return [NSStringFromClass(view.class) isEqualToString:@"EncoreConsumerMobile_BaseKit.FilterChipView"];
+    return SGClassIs(view.class, @"EncoreConsumerMobile_BaseKit.FilterChipView");
 }
 
 // Only the chips of a library header or a folder's, the search results' and the Find page's of the Add songs sheet
@@ -392,9 +398,9 @@ static BOOL isChipView(UIView *view) {
 // that are glass: Home has chips of its own, with their own treatment.
 static BOOL inLibraryChips(UIView *view) {
     for (UIView *v = view; v; v = v.superview) {
-        if ([NSStringFromClass(v.class) hasSuffix:@"YourLibraryHeaderContentFiltersView"]) return YES;
+        if (SGClassEndsWith(v.class, @"YourLibraryHeaderContentFiltersView")) return YES;
         if ([v.accessibilityIdentifier isEqualToString:SGRSearchFiltersIdentifier]) return YES;
-        if ([NSStringFromClass(v.class) containsString:@"AssistedCurationFiltersElement"]) return YES;
+        if (SGClassNamed(v.class, @"AssistedCurationFiltersElement")) return YES;
     }
     return NO;
 }
@@ -473,44 +479,52 @@ static void clearBacking(UIView *header) {
 // compensate the moved viewport with the same amount of content inset and
 // content offset. Do not move the sort row independently of its list.
 static char kUnderHeaderKey, kListKey, kReserveKey, kWrittenInsetKey, kWrittenIndicatorKey;
-static void showListBehindHeader(UIView *page, UIView *header) {
-    UIView *content = childNamed(page, @"YourLibraryContentView");
-    if (!content || ![NSStringFromClass(content.class) hasSuffix:@"YourLibraryContentView"]) return;
-    UIView *candidate = SGRFindByIdentifier(content, SGRLibraryListIdentifier, &kListKey);
-    if (![candidate isKindOfClass:UIScrollView.class]) return;
-    UIScrollView *list = (UIScrollView *)candidate;
-    NSNumber *raised = objc_getAssociatedObject(list, &kUnderHeaderKey);
-    CGFloat shift = raised ? raised.doubleValue : content.frame.origin.y;
-    if (shift < 1 || shift > 200) return;
 
-    CGFloat reserve = shift;
+// The header and collection can lay out independently. Read the actual bottom of
+// the header in page coordinates, not the height captured on the first page pass.
+static CGFloat libraryHeaderReserve(UIView *page, UIView *header, CGFloat fallback) {
+    CGFloat reserve = 0;
     UIView *filters = childNamed(header, @"YourLibraryHeaderContentFiltersView");
     if (filters && filters.bounds.size.height > 1) {
-        CGRect filtersInPage = [filters convertRect:filters.bounds toView:page];
-        CGFloat chipBottom = CGRectGetMaxY(filtersInPage);
-        if (chipBottom > shift && chipBottom < 260) reserve = chipBottom;
+        CGFloat bottom = CGRectGetMaxY([filters convertRect:filters.bounds toView:page]);
+        if (bottom > 1 && bottom < 260) reserve = bottom;
     }
-    // A measured header is also a valid bound if its chip wrapper has not
-    // been attached yet. Never use a zero-height placeholder as evidence.
-    if (reserve <= shift && header.bounds.size.height > shift && header.bounds.size.height < 260)
-        reserve = header.bounds.size.height;
+    if (header.bounds.size.height > 1) {
+        CGFloat bottom = CGRectGetMaxY([header convertRect:header.bounds toView:page]);
+        if (bottom > 1 && bottom < 260) reserve = MAX(reserve, bottom);
+    }
+    return reserve > 1 ? reserve : fallback;
+}
 
+static void reconcileLibraryHeaderInset(UIScrollView *list, CGFloat reserve) {
+    if (reserve < 1 || reserve >= 260) return;
     NSNumber *saved = objc_getAssociatedObject(list, &kReserveKey);
     NSNumber *written = objc_getAssociatedObject(list, &kWrittenInsetKey);
     UIEdgeInsets inset = list.contentInset;
-    BOOL ownsInset = written && fabs(inset.top - written.doubleValue) <= 0.5;
-    BOOL atRest = list.contentOffset.y <= -list.adjustedContentInset.top + 1.5;
-    if (!ownsInset || (atRest && fabs(reserve - saved.doubleValue) > 0.5)) {
-        CGFloat previousReserve = ownsInset ? saved.doubleValue : 0;
-        CGFloat delta = reserve - previousReserve;
-        inset.top += delta;
+    CGFloat adjustedTop = list.adjustedContentInset.top;
+    CGFloat minimumTop = MAX(0, reserve - (adjustedTop - inset.top));
+    BOOL ownsInset = written && saved && fabs(inset.top - written.doubleValue) <= 0.5;
+    BOOL atRest = !list.isDragging && !list.isDecelerating &&
+        list.contentOffset.y <= -adjustedTop + 1.5;
+
+    // Spotify may write an absolute top inset again after our page pass. In
+    // that case restore the missing space, not another full header height.
+    CGFloat target = MAX(inset.top, minimumTop);
+    if (ownsInset && atRest)
+        target = MAX(minimumTop, inset.top + reserve - saved.doubleValue);
+    if (fabs(target - inset.top) > 0.5) {
+        inset.top = target;
         objc_setAssociatedObject(list, &kReserveKey, @(reserve), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        objc_setAssociatedObject(list, &kWrittenInsetKey, @(inset.top), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(list, &kWrittenInsetKey, @(target), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [UIView performWithoutAnimation:^{
             list.contentInset = inset;
             if (atRest) list.contentOffset = CGPointMake(list.contentOffset.x, -list.adjustedContentInset.top);
         }];
+    } else if (!ownsInset || atRest) {
+        objc_setAssociatedObject(list, &kReserveKey, @(reserve), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(list, &kWrittenInsetKey, @(inset.top), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
+
     UIEdgeInsets indicators = list.verticalScrollIndicatorInsets;
     NSNumber *writtenIndicator = objc_getAssociatedObject(list, &kWrittenIndicatorKey);
     if (!writtenIndicator || fabs(indicators.top - writtenIndicator.doubleValue) > 0.5 || indicators.top < reserve) {
@@ -519,8 +533,22 @@ static void showListBehindHeader(UIView *page, UIView *header) {
         if (!UIEdgeInsetsEqualToEdgeInsets(indicators, list.verticalScrollIndicatorInsets))
             list.verticalScrollIndicatorInsets = indicators;
     }
+}
+
+static void showListBehindHeader(UIView *page, UIView *header) {
+    UIView *content = childNamed(page, @"YourLibraryContentView");
+    if (!content || !SGClassEndsWith(content.class, @"YourLibraryContentView")) return;
+    UIView *candidate = SGRFindByIdentifier(content, SGRLibraryListIdentifier, &kListKey);
+    if (![candidate isKindOfClass:UIScrollView.class]) return;
+    UIScrollView *list = (UIScrollView *)candidate;
+    NSNumber *raised = objc_getAssociatedObject(list, &kUnderHeaderKey);
+    CGFloat shift = content.frame.origin.y;
+    if (shift < -0.5 || shift > 200) return;
+    CGFloat reserve = libraryHeaderReserve(page, header, raised ? raised.doubleValue : shift);
+    if (reserve < 1 || reserve >= 260) return;
+
     if (!raised) objc_setAssociatedObject(list, &kUnderHeaderKey, @(shift), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    if (content.frame.origin.y > 0.5) {
+    if (shift > 0.5) {
         CGRect frame = content.frame;
         frame.origin.y = 0;
         frame.size.height += shift;
@@ -531,6 +559,25 @@ static void showListBehindHeader(UIView *page, UIView *header) {
         frame.size.height = content.bounds.size.height;
         list.frame = frame;
     }
+    reconcileLibraryHeaderInset(list, reserve);
+
+    // A later layout of either view need not reach layoutRoot/layoutFolder.
+    // Reconcile just the inset there; never resize the viewport from a child pass.
+    __weak UIView *weakPage = page;
+    __weak UIView *weakHeader = header;
+    __weak UIView *weakContent = content;
+    __weak UIScrollView *weakList = list;
+    void (^reconcile)(UIView *) = ^(UIView *view) {
+        UIView *p = weakPage, *h = weakHeader, *c = weakContent;
+        UIScrollView *l = weakList;
+        if (!p || !h || !c || !l || !p.window ||
+            ![h isDescendantOfView:p] || ![l isDescendantOfView:c] ||
+            c.superview != p || fabs(c.frame.origin.y) > 0.5) return;
+        CGFloat currentReserve = libraryHeaderReserve(p, h, 0);
+        reconcileLibraryHeaderInset(l, currentReserve);
+    };
+    if (!SGRObservesLayout(list)) SGRWatchLayout(list, reconcile);
+    if (!SGRObservesLayout(header)) SGRWatchLayout(header, reconcile);
 }
 
 // Spotify reserves its old full-width tab-bar gutter at the bottom of the
@@ -541,7 +588,7 @@ static void showListBehindHeader(UIView *page, UIView *header) {
 // the page's safe area, and leave Spotify's adjusted insets unchanged.
 static void showListUnderFloatingBar(UIView *page) {
     UIView *content = childNamed(page, @"YourLibraryContentView");
-    if (!content || ![NSStringFromClass(content.class) hasSuffix:@"YourLibraryContentView"]) return;
+    if (!content || !SGClassEndsWith(content.class, @"YourLibraryContentView")) return;
     UIScrollView *list = (UIScrollView *)SGRFindByIdentifier(content, SGRLibraryListIdentifier, &kListKey);
     if (![list isKindOfClass:UIScrollView.class]) return;
 
@@ -577,7 +624,7 @@ static void clearFilterStripe(UIView *header) {
 
 static void layoutRoot(UIView *page) {
     UIView *header = childNamed(page, @"YourLibraryHeaderView");
-    if (!header && SGSpotifyUses922Architecture()) {
+    if (!header && SGSpotifyUses92Architecture()) {
         static char kModernHeaderKey;
         static Class cls;
         static dispatch_once_t once;
@@ -596,6 +643,7 @@ static void layoutRoot(UIView *page) {
     }
     if (!header) return;
     [header layoutIfNeeded];
+    SGRLibraryWash(page, header);
     SGRLibraryClearScrim(header);
     if (SGBelowiOS26()) {
         glassChips(header);
