@@ -1,6 +1,6 @@
 # Feature ownership
 
-Experimental combined profile: Vitrine beta.18 and Eevee 7.5.1 (pinned source commit `85d61ac2efffbdc5e0c5298e692fca74ef797f63`).
+Experimental combined profile: Vitrine 1.0.0-beta.22 (upstream main synced 2026-12-14) and Eevee 7.5.1 (pinned source commit `85d61ac2efffbdc5e0c5298e692fca74ef797f63`).
 
 | Area | Combined profile owner |
 | --- | --- |
@@ -31,3 +31,9 @@ The restricted Eevee binary carries an Objective-C runtime marker, forces its ly
 All 36 upstream commits were merged while retaining the existing ownership profile and build caches. The November 29 beta.17 combined build on Spotify 9.2.2 succeeded (Actions run 46296478940); device validation is still not recorded. Beta.18 classifies 9.2.2 and 9.2.4 as likely to work, not fully supported. Neither beta.18 nor Spotify 9.2.6 has been verified in this fork.
 
 Eevee 7.5.1 was released December 1 and supports Spotify 9.2.0 and 9.2.2. The restricted profile keeps Vitrine as the sole owner of speed, pitch, equalizer, audio clock, lyrics, karaoke, appearance and flags. The updated preparation script suppresses the new audio and offline-lyrics startup calls, disables the audio activation entry points and native installer, checks native audio sources for automatic initialization, and continues to isolate non-owned Swift hooks. The build skips Eevee's unused karaoke shader. No new entitlement or download module is activated by this integration; existing upstream account/ad modules may have changed in this release and their behavior is not certified. Spotify remains responsible for access. Compilation and device testing are still required. The previous 7.5.0 beta.18 integration remains recoverable at commit `fa372ece7f1b4bf2b8bcda12b78c05cdc5915b0e`.
+
+## Upstream sync (2026-12-14)
+
+The fork's `main` now includes upstream Vitrine 1.0.0-beta.19 through beta.22 and subsequent upstream commits through 2026-12-14. The restricted Eevee 7.5.1 ownership profile, preparation script and local build integration were retained during the merge.
+
+Upstream identifies Spotify 9.2.4 as its primary target and 9.2.6 as likely to work. Those labels do not certify the combined Eevee profile in this fork. GitHub source checks passed after the sync, but no full post-sync IPA build or device runtime validation is recorded. Build against the exact Spotify IPA and complete device checks before claiming compatibility.
